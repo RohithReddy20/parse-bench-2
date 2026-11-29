@@ -1,0 +1,26 @@
+docs/results/2026-11-28-mixed-v4.md
+  s_ef057a9acaf73d::t_c2ab4d41e1d7f0 190-191
+docs/results/2026-11-29-mixed-v5.md
+  s_ef057a9acaf73d::t_6c5b31c676a747 70-77,108-109,124-126
+  s_ef057a9acaf73d::t_5f731f03d63911 1-69,78-107,110-123,127-158
+configs/mixed_v5.yaml
+  s_ef057a9acaf73d::t_0df6bc68b4ea92 3
+  s_ef057a9acaf73d::t_6c5b31c676a747 2
+  s_ef057a9acaf73d::t_ef9a9f79624798 1,4-145
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "69b519ad17f2c00e261e93b1dd4ff9c548f5da20",
+  "prompts": {},
+  "sessions": {
+    "s_ef057a9acaf73d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8447984f-41e7-44af-8fdd-4a5d9cd27e1d",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Rohith <rohithreddyrohi18@gmail.com>"
+    }
+  }
+}
