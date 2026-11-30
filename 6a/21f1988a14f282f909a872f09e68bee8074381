@@ -1,0 +1,63 @@
+configs/mixed_v4.yaml
+  s_8222eaac22c993::t_dea22f337cf56c 1-2,5
+tests/fixes/test_forms_acro.py
+  s_8222eaac22c993::t_3099e3dc886217 3
+src/docparse/models/adapters/vlm_specialists.py
+  s_8222eaac22c993::t_068ccae21eb60b 554
+src/evalkit/full_validate.py
+  s_8222eaac22c993::t_8b0ba0b7faae06 311
+  s_8222eaac22c993::t_d1c02bd8bd6594 12
+src/evalkit/pilot150.py
+  s_8222eaac22c993::t_8b0ba0b7faae06 319
+  s_8222eaac22c993::t_d1c02bd8bd6594 15
+tests/test_tier2_charts.py
+  s_8222eaac22c993::t_ae1084b5b5be55 456,463-465
+  s_8222eaac22c993::t_329c4440f8718a 148
+src/evalkit/pilot_experiments.py
+  s_8222eaac22c993::t_8b0ba0b7faae06 369
+  s_8222eaac22c993::t_d1c02bd8bd6594 13
+configs/mixed_v5.yaml
+  s_8222eaac22c993::t_dea22f337cf56c 1-2,11
+src/docparse/core/config.py
+  s_8222eaac22c993::t_146b2df0e0fee4 55,102
+src/docparse/fixes/forms.py
+  s_8222eaac22c993::t_146b2df0e0fee4 15
+  s_8222eaac22c993::t_88f37399e65b15 318,321
+src/docparse/fixes/formatting.py
+  s_8222eaac22c993::t_329c4440f8718a 25
+tests/fixes/test_phase3_zero_gpu.py
+  s_8222eaac22c993::t_ae1084b5b5be55 169,177-178
+src/docparse/fixes/forms_acro.py
+  s_8222eaac22c993::t_987fa072f1b935 4,7,417,424-431
+tests/fixes/test_tables_round3.py
+  s_8222eaac22c993::t_c5da81ac804e79 296
+src/docparse/models/adapters/qwen_tier2.py
+  s_8222eaac22c993::t_9cffa5eb102e18 661
+  s_8222eaac22c993::t_2b3a509333ca89 675
+src/evalkit/fold_eval.py
+  s_8222eaac22c993::t_d1c02bd8bd6594 15
+  s_8222eaac22c993::t_8b0ba0b7faae06 76
+README.md
+  s_8222eaac22c993::t_9411e1eea7cfea 16-18,106,367-368,371-398
+  s_8222eaac22c993::t_cd64db026411f7 399
+src/docparse/fixes/tables.py
+  s_8222eaac22c993::t_6a9b6243b54360 51,94,141
+src/docparse/pipeline.py
+  s_8222eaac22c993::t_068ccae21eb60b 343,349,351,384-386,976,981,985,991-992,995,1008
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "6a21f1988a14f282f909a872f09e68bee8074381",
+  "prompts": {},
+  "sessions": {
+    "s_8222eaac22c993": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a5b1ee62-a8d0-4218-8508-f0abd70c2d95",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Rohith <rohithreddyrohi18@gmail.com>"
+    }
+  }
+}
