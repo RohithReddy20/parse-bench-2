@@ -15,6 +15,5 @@ format_options:
   cell_strike: true
   strike: true
   unbold: true
-  list_marker: true
 text_options:
   respell: true

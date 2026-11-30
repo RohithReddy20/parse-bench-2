@@ -12,7 +12,7 @@ form's structure. Each repair is one option of `form_options`, and acts only on 
              printed text out of the slots of blank fields (`forms_slots`), last
 
 The other forms line's options (`mini_tables`, `table_rows`, `bare_ticks`, ...; see `_neon_steps`) run between
-the first batch of edits and `ids`/`codes`/`grids`; `acroform`/`acro_clean` act on pages with AcroForm widgets and
+the first batch of edits and `ids`/`codes`/`grids`; `acroform` acts on pages with AcroForm widgets and
 `n_blank_forms` on pages without an overlay.
 
 The overlay's words are grouped into fills (one typed value each); each fill is placed on the markdown tokens
@@ -315,17 +315,10 @@ def repair(
     """The page markdown with the enabled repairs; unchanged without an overlay or options (except `blank_forms`)."""
     if not options or not markdown:
         return markdown
-    if (options.get("acroform") or options.get("acro_clean")) and pdf_bytes:
+    if options.get("acroform") and pdf_bytes:
         from docparse.fixes.forms_acro import repair_acroform
 
-        markdown = repair_acroform(
-            markdown,
-            rendered,
-            pdf_bytes,
-            page_index,
-            do_id_boxes=bool(options.get("acroform")),
-            do_clean=bool(options.get("acro_clean")),
-        )
+        markdown = repair_acroform(markdown, rendered, pdf_bytes, page_index)
     out = markdown
     if not fonts:
         if options.get("n_blank_forms"):

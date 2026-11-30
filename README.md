@@ -13,7 +13,9 @@ The project started from OCRia-1 (LlamaIndex's open 4B document model, 85.24 on 
 ## Results
 
 Final config: [`configs/mixed_v5.yaml`](configs/mixed_v5.yaml), commit `69b519a`, written up in
-[`docs/results/2026-11-29-mixed-v5.md`](docs/results/2026-11-29-mixed-v5.md).
+[`docs/results/2026-11-29-mixed-v5.md`](docs/results/2026-11-29-mixed-v5.md). On 2026-11-30 the benchmark-fit rules
+an audit found were removed from the code ([list](#removed-after-the-audit)); the scores below are those of `69b519a`,
+and the code has not been re-scored since.
 
 | Benchmark | OCRia-1 alone | docparse v2 (mixed_v5) |
 |---|---:|---:|
@@ -101,7 +103,7 @@ can be measured alone.
      independent reads are voted cell by cell ([`fixes/chart_vote.py`](src/docparse/fixes/chart_vote.py)). With no
      usable table the page keeps its own reading.
    - **Forms:** when the page looks like a form (a `Form` block, four or more check boxes, three or more AcroForm
-     widgets, or blanks and boxed fields). The draft is rewritten as `caption: value` lines. The rewrite is kept only
+     widgets, or a check box or runs of blanks in the draft). The draft is rewritten as `caption: value` lines. The rewrite is kept only
      if it holds at least 93% of the draft's words and keeps every data grid; the model may also answer that the page
      is not a form. Blank-field markers it writes into a data grid's empty cells are removed.
    - **Tables:** a Qwen3.5-122B-A10B-FP8 re-read of cut-off or low-recall tables in three overlapping strips exists in
@@ -362,9 +364,38 @@ uv run python -m docparse cache plan --manifest <manifest dir> --cache $DOCPARSE
 | [`src/docparse/`](src/docparse/) | The parser. `pipeline.py` (the page flow above), `pdf/` (rendering, text layer, drawings, overlay text, upright detection), `models/` (call keys, cache, replay client, manifests, one adapter per model), `fixes/` (every correction, the reader selector and PDF verification), `core/` (config, IR), `base/` (OCRia-1 answer parsing), `write/` (markdown and layout writers, lint), `bench/` (result records for the harness). |
 | [`src/evalkit/`](src/evalkit/) | Measurement. `pins.py`, `fetch.py`, `splits.py` and `splits_data/`, `score.py` (harness driver), `fold_eval.py` (any config on a fold), `ext_eval.py` and `external/` (RealDocBench, olmOCR-bench), `losses.py`, `paired.py`, `ledger.py`, `guards.py` (answer-key guard), `pilot150.py` (a fixed 150-page pilot across all three benchmarks). |
 | [`serve/`](serve/) | GPU runners (Modal, Colab), the resumable manifest runner, executors and the local layout detector. |
-| [`configs/`](configs/) | One YAML per measured configuration. `mixed_v5.yaml` is final; the others are the history (`ocria_own`, `own_best`, `hybrid_v2`, `frontier_v3`, `mixed_v4`, stand-in configs for single-dimension work). |
-| [`tests/`](tests/) | 660 tests: unit tests per fix, guards (rename invariance, answer keys, import rules), pins, evalkit. |
+| [`configs/`](configs/) | One YAML per measured configuration. `mixed_v5.yaml` is final (measured at `69b519a`, before the removals); the others are the history (`ocria_own`, `own_best`, `hybrid_v2`, `frontier_v3`, `mixed_v4`, stand-in configs for single-dimension work). |
+| [`tests/`](tests/) | 653 tests: unit tests per fix, guards (rename invariance, answer keys, import rules), pins, evalkit. |
 | [`docs/`](docs/) | Research, design, plan and every result write-up (below). |
+
+## Removed after the audit
+
+An audit on 2026-11-30 found rules that fit ParseBench's answers or conventions rather than the page. They were
+removed from the code the same day, without re-scoring:
+
+- **A benchmark answer in the form prompt.** The `caption: value` example was a real field and value from a
+  development page (`3.99 Plant, machinery and motor vehicles: £27,525`, `forms/filled__uk--26_SA800--p5__typed`).
+  It is now an invented one (prompt `qwen/form-kv-v3`), so every form rewrite has to run again before the next score.
+- **`acro_clean`.** Filled empty Yes/No table cells with unchecked boxes from a page-level box count, deleted printed
+  row numbers and US SSN masks, and moved IRS wording. Dev forms +0.08, check 0.00.
+- **The row-number merge in `acroform`.** Joined row-number cells into their labels and built labels such as `2b`
+  from the markdown alone. The check-box states and field values read from the widgets stay.
+- **`extend`.** Stretched a header cell over every remaining column from the table's shape alone; its check gain was
+  under half its development gain (+0.07 against +0.25).
+- **`sign`.** Joined a column of lone currency signs onto the amounts, the ground truth's style; its example came
+  from a development page.
+- **`list_marker`.** Stripped bold from list markers with a copy of the scorer's own list-marker pattern. Dev +0.07,
+  check 0.00.
+- **`tier2_chart_options.table_figures`.** Once a chart was detected anywhere on the page, every figure holding a
+  table took the chart model's estimates. Dev charts +0.32, never measured on check.
+- **The small-table form trigger.** Three one- or two-row tables sent a page to the form rewrite, which turned report
+  tables into `caption: value` lines (one financial page went from 1.00 to 0.00 on tables).
+
+Kept: sampling dense line charts at their labelled ticks (chart prompt `v2b`), `leaf`, and the removal of blank
+markers that the form rewrite writes into data grids (`clear_grid_blanks`). Also fixed: the scorer's file glob
+skipped a case whose name holds `[82]` (one check layout page), and a chart read voted with extra samples now counts
+those calls in the page's cost. Not changed: 14 check pages render pixel-identical to development pages (the same
+documents under two names), which a split by file name cannot see.
 
 ## Limitations and integrity notes
 

@@ -23,7 +23,6 @@ table_options:
   regrid_wide: true
   complete: true
   merge: true
-  extend: true
   leaf: true  # round two: a short leaf header row over the last columns where no page geometry places it
   leaf_mode: 3
   dedupe: true  # round two: copies of a table a looping read wrote again and again are dropped
@@ -58,7 +57,6 @@ format_options:
   cell_strike: true
   strike: true
   unbold: true
-  list_marker: true
 text_options:
   respell: true
   empty_read: true  # safety net: one page in the benchmark; too rare for the bootstrap to judge

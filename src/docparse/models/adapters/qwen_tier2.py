@@ -658,7 +658,7 @@ def read_tier2_result(result: ModelResult) -> Tier2Read:
     return Tier2Read(markdown, reasoning.strip(), finish, usable)
 
 
-FORM_KV_PROMPT_ID = "qwen/form-kv-v2"
+FORM_KV_PROMPT_ID = "qwen/form-kv-v3"
 NOT_A_FORM = "NOT_A_FORM"
 FORM_KV_PROMPT = """\
 Rewrite this form page as clean Markdown that keeps every printed word and pairs each field with what was filled in.
@@ -672,7 +672,7 @@ character-box values:
 {layer}
 Rules:
 1. One field per line, written `caption: value`. The caption is the field's printed label with its printed box or \
-line number/code in front when it has one (for example `3.99 Plant, machinery and motor vehicles: £27,525`). A \
+line number/code in front when it has one (for example `4.7 Shop fittings and fixtures: £3,180`). A \
 printed number or code that only identifies a box belongs to the caption and is never a value.
 2. A field left empty on the page keeps its caption and gets `[___]` as its value. Never put a printed hint, example, \
 instruction, unit label or box number into a value, and never guess a value.

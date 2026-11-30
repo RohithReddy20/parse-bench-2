@@ -12,6 +12,7 @@ Layout cases run with the config as is; every other subset with `layout=none`, a
 from __future__ import annotations
 
 import argparse
+import glob
 import json
 import shutil
 import subprocess
@@ -72,7 +73,7 @@ def _gt_view(base: Path, ids: list[str]) -> Path:
     for eid in ids:
         sub, stem = split_example_id(eid)
         (view / sub).mkdir(parents=True, exist_ok=True)
-        for src in (paths.gt_dir() / sub).glob(f"{stem}.*"):
+        for src in (paths.gt_dir() / sub).glob(f"{glob.escape(stem)}.*"):
             dst = view / sub / src.name
             if not dst.is_symlink():  # one stem can be the prefix of another (`x` and `x.test`)
                 dst.symlink_to(src)

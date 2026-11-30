@@ -16,4 +16,3 @@ table_options:
   regrid_wide: true
   complete: true
   merge: true
-  extend: true

@@ -145,9 +145,7 @@ def test_off_by_default_never_asks_for_tier2_and_keeps_the_config_hash():
         "tier2_form_options": {},
         "tier2_tables": False,
         "tier2_table_options": {},
-        "form_options": {
-            k: v for k, v in frontier.form_options.items() if k not in {"checkbox_ink", "acro_clean", "route_blanks"}
-        },
+        "form_options": {k: v for k, v in frontier.form_options.items() if k not in {"checkbox_ink", "route_blanks"}},
         "format_options": {k: v for k, v in frontier.format_options.items() if k != "underline_missing"},
         "table_options": {k: v for k, v in frontier.table_options.items() if k != "table_geo"},
         "layout_options": {
@@ -455,17 +453,16 @@ def test_all_crops_off_keeps_the_charts_that_were_read():
         assert ("12.5" in md) is kept
 
 
-def test_table_figures_off_leaves_a_figure_without_chart_words_alone():
+def test_a_figure_without_chart_words_keeps_its_table():
     page = (
         f'<div data-bbox="50 40 950 120" data-label="Text"><p>{PROSE_TOP}</p></div>'
         '<div data-bbox="100 200 900 600" data-label="Figure"><img alt="Quarterly figures"/>'
         "<table><tr><th>Quarter</th><th>Revenue</th></tr><tr><td>Q1</td><td>77.7</td></tr></table></div>"
     )
     pp = [{"label": "chart", "score": 0.9, "box": [85, 220, 765, 660]}]
-    for opts, replaced in (({}, True), ({"table_figures": False}, False)):
-        client = ScriptedClient(page, tier2=f"Revenue by quarter\n{QWEN_TABLE}", pp=pp)
-        md = write_document(parse(PAGE, _chart_opts(**opts), client).document)
-        assert "12.5" in md and ("77.7" not in md) is replaced
+    client = ScriptedClient(page, tier2=f"Revenue by quarter\n{QWEN_TABLE}", pp=pp)
+    md = write_document(parse(PAGE, _chart_opts(), client).document)
+    assert "12.5" in md and "77.7" in md  # the chart read is added; the figure's printed table stays
 
 
 @pytest.mark.parametrize("tables_first", [False, True])

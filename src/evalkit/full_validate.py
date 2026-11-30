@@ -9,6 +9,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import glob
 import gzip
 import json
 import sys
@@ -307,7 +308,7 @@ def cmd_score(bench: str, workers: int) -> int:
         for eid in ids:
             sub, stem = split_example_id(eid)
             (gt_view / sub).mkdir(parents=True, exist_ok=True)
-            for src in (gt_real / sub).glob(f"{stem}.*"):
+            for src in (gt_real / sub).glob(f"{glob.escape(stem)}.*"):
                 dst = gt_view / sub / src.name
                 if not dst.exists():
                     dst.symlink_to(src)

@@ -10,8 +10,6 @@
     merge    two tables the reading wrote one after the other but that stand side by side on the same text lines
              become one table, when the right one has no row labels of its own and does not repeat the left
              one's row-label header (repeated column groups stay separate tables).
-    extend   a header row still narrower than its table whose last cell spans columns and ends the row: that cell
-             spans to the table's last column. This one needs no text layer (it also runs on scans).
     health   share of a table's text cells that must be found word for word on the page before anything in the
              table is changed (default 0.5). A broken font map or a stale OCR layer finds few cells, and the
              model's table stays as it is.
@@ -38,8 +36,6 @@ Round three (the Chandra readings: cells and columns the page does not print):
              its line shows it, cells past the table's last column whose text is not on the row's line, a group
              header spanning one column too many. When the found cells of two grid columns lie in one printed
              column (every row holds one cell too many), the two become one column, in every row or not at all.
-    sign     a body column that holds nothing but one currency sign ("R", "$", "Rs"), next to its amounts, for
-             which no header row has a cell: sign and amount become one cell ("R 52,333.13").
     head_fill  a header row matched to a text line and still short of its table gets the cells of the columns
              after its last one from the free words of that line that lie in those columns.
     last_column  a body one column short of its header, whose rows' lines print one more value after the row's
@@ -52,7 +48,7 @@ Round three (the Chandra readings: cells and columns the page does not print):
 Words taken from the text layer into a table (head_fill, last_column) must show ink on the page image.
 
 A table the options do not change is written back byte for byte, and a page without a text layer is untouched by
-every option but `extend`.
+every option but `leaf` and `dedupe`.
 The corrected table is a new candidate of its region (reader "fix.tables.pdf"); OCRia-1's reading stays in the IR.
 """
 
@@ -95,7 +91,7 @@ class _Found:
 
 def fix_tables(page: Page, rendered: RenderedPage, options: dict) -> None:
     """Apply the enabled options to every HTML table region of the page, in reading order."""
-    main = ("regrid", "complete", "merge", "extend", "leaf", "dedupe", "squeeze", "sign", "head_fill", "last_column")
+    main = ("regrid", "complete", "merge", "leaf", "dedupe", "squeeze", "head_fill", "last_column")
     if not any(options.get(k) for k in main):
         return
     words = page_words(rendered)
@@ -134,8 +130,6 @@ def fix_tables(page: Page, rendered: RenderedPage, options: dict) -> None:
             placed = bool(lines) and healthy
             if options.get("leaf") and not placed and right_align_leaf(table, float(options.get("leaf_mode", 0))):
                 what.append("leaf")
-            if options.get("extend") and extend_header(table):
-                what.append("extend")
             if what:
                 table.changed = True
                 new[region.id] = (table.render(), "+".join(what))
@@ -144,7 +138,7 @@ def fix_tables(page: Page, rendered: RenderedPage, options: dict) -> None:
             if raw is not None:
                 new[region.id] = (raw, "complete")
     # round three, once every table has its words: a word no table claimed is then a word outside the tables
-    for f in found if any(options.get(k) for k in ("squeeze", "head_fill", "last_column", "sign")) else ():
+    for f in found if any(options.get(k) for k in ("squeeze", "head_fill", "last_column")) else ():
         if not f.healthy:
             continue
         what = [new[f.region.id][1]] if f.region.id in new else []
@@ -154,8 +148,6 @@ def fix_tables(page: Page, rendered: RenderedPage, options: dict) -> None:
             what.append("head_fill")
         if options.get("last_column") and add_last_column(f.table, f.al, lines, used, rendered):
             what.append("last_column")
-        if options.get("sign") and join_signs(f.table, f.al):
-            what.append("sign")
         if len(what) > (f.region.id in new):
             f.table.changed = True
             new[f.region.id] = (f.table.render(), "+".join(what))
@@ -438,84 +430,6 @@ def squeeze(table: HTable, al: Alignment, lines: list[list[TWord]], used: set[in
         table.place()
         return False
     return changed
-
-
-_SIGN = re.compile(r"[$€£¥₹₩₽₺₫₪฿]|[A-Z]{1,3}\$?|Rs\.?|kr\.?")  # a currency sign or code standing alone
-_AMOUNT = re.compile(r"\(?[+\-–—]?\s*[0-9][0-9.,\s]*\)?|[\-–—]+|n/?a\.?|nil", re.I)
-_DASH = re.compile(r"[\-–—]+")
-MIN_SIGNS = 3  # body cells that must hold the sign
-
-
-def _sign_columns(table: HTable, al: Alignment, width: int, head: int) -> list[int]:
-    """Columns of the body holding one and the same currency sign and nothing else (a dash aside), each found on
-    the page as a word of its own, with amounts in the column to their right."""
-    cols: dict[int, list[HCell]] = {}
-    for row in table.rows[head:]:
-        for cell in row.cells:
-            if cell.colspan == 1 and table.row_width(cell.row) == width:
-                cols.setdefault(cell.col, []).append(cell)
-    out: list[int] = []
-    for k in range(width - 1):
-        filled = [c for c in cols.get(k, []) if c.text and not _DASH.fullmatch(c.text)]  # a dash: no amount
-        signs = [c for c in filled if c.text == filled[0].text]
-        if len(signs) < MIN_SIGNS or len(signs) != len(filled) or not _SIGN.fullmatch(signs[0].text):
-            continue
-        if sum(1 for c in signs if id(c) in al.words) < 0.8 * len(signs) or (out and out[-1] == k - 1):
-            continue
-        beside = {c.row: c for c in cols.get(k + 1, [])}
-        amounts = [beside[c.row].text for c in signs if c.row in beside and beside[c.row].text]
-        if len(amounts) >= 0.8 * len(signs) and sum(1 for a in amounts if _AMOUNT.fullmatch(a)) >= 0.9 * len(amounts):
-            out.append(k)
-    return out
-
-
-def join_signs(table: HTable, al: Alignment) -> bool:
-    """Currency signs the reading wrote as columns of their own join the amounts to their right, when the header
-    has no cell for them: every header row is as many columns short of the body as there are sign columns, or
-    covers sign and amount with one spanning cell. All sign columns of the table, or none. True when it changed."""
-    width, head = table.width(), _header_rows(table)
-    if head == 0 or head == len(table.rows):
-        return False
-    signs = _sign_columns(table, al, width, head)
-    goal = width - len(signs)
-    if not signs:
-        return False
-    rows: list[list[HCell] | None] = []
-    for r, row in enumerate(table.rows):
-        own = table.row_width(r)
-        if own == goal and r < head:
-            rows.append(None)  # a header row without cells for the signs
-            continue
-        if own != width:
-            return False
-        cells: list[HCell] = []
-        carry: tuple[int, str] | None = None  # the sign waiting for its amount: (its column, its text)
-        for cell in row.cells:
-            inside = [k for k in signs if cell.col <= k < cell.col + cell.colspan]
-            if cell.colspan == 1 and inside:
-                if cell.rowspan != 1 or carry or (r < head and cell.text):
-                    return False  # a header of its own over the signs: a column of its own
-                carry = (cell.col, cell.inner.strip())
-                continue
-            if carry and (cell.col != carry[0] + 1 or cell.colspan != 1 or cell.rowspan != 1):
-                return False
-            if cell.colspan > 1 and any(not cell.col <= k + 1 < cell.col + cell.colspan for k in inside):
-                return False  # a cell ending on a sign column: sign and amount do not stand under one header
-            if inside:
-                cell = _widen_cell(cell, -len(inside))
-            elif carry and carry[1]:
-                inner = f"{carry[1]} {cell.inner.strip()}".strip()
-                cell = HCell(cell.tag, cell.attrs, inner, "", cell.rowspan, cell.colspan)
-            carry = None
-            cells.append(cell)
-        if carry:
-            return False
-        rows.append(cells)
-    for row, cells in zip(table.rows, rows, strict=True):
-        if cells is not None:
-            row.cells, row.edited = cells, True
-    table.place()
-    return True
 
 
 INK_SHARE = 0.02  # share of a word box that must differ from its background for the word to count as printed
@@ -854,26 +768,6 @@ def unspan(table: HTable, al: Alignment, mode: float = 0) -> bool:
         if len(out) != len(row.cells):
             row.cells, row.edited = out, True
             table.place()
-    return changed
-
-
-def extend_header(table: HTable) -> bool:
-    """A header row narrower than its table whose last cell is a group header (it spans columns and nothing
-    follows it) gets that cell spanned to the table's last column: the label stands over the columns the reading
-    left without a header. True when any row changed."""
-    width, changed = table.width(), False
-    for r, row in enumerate(table.rows):
-        own = table.row_width(r)
-        if not row.cells or own >= width or not all(c.tag == "th" for c in row.cells):
-            continue
-        last = row.cells[-1]
-        if last.colspan < 2 or not last.text or last.col + last.colspan != own:
-            continue
-        span = last.colspan + width - own
-        last.attrs = _COLSPAN.sub(f'colspan="{span}"', last.attrs)
-        last.colspan, last.raw = span, ""
-        table.place()
-        changed = True
     return changed
 
 

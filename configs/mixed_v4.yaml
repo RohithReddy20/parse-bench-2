@@ -1,7 +1,8 @@
+# 2026-11-30: the benchmark-fit rules were removed from the code (README, "Removed after the audit"); this file
+#   lost `acro_clean`, `extend`, `sign`, `list_marker` and `table_figures` and has not been scored since.
 # mixed_v4: frontier_v3 (parsebench-v2-research, 1e7e312) + fable_v4 (fable-push90, 6234238).
 # From frontier_v3: PDF-geometry table routing (`table_geo`), the Qwen3.5-122B 3-strip table re-read
-#   (`tier2_tables`), `pp_scan_arbiter` + `blank_drop` layout, prose-only `underline_missing`, `acro_clean`, and
-#   chart figures holding a table taking the chart read (`tier2_chart_options.table_figures`, dev charts +0.32).
+#   (`tier2_tables`), `pp_scan_arbiter` + `blank_drop` layout, and prose-only `underline_missing`.
 # From fable_v4: the Qwen3.8-27B chart stack (`v2b`, crops zoomed to 2048 px, full vector hint, plain re-read,
 #   three reads voted cell by cell), the `caption: value` form rewrite (`prompt: kv`, wide trigger, any reader),
 #   the text-layer reader selector (`select_options`, with fuse_words and picture carry-over) and the round-3
@@ -48,20 +49,17 @@ table_options:
   regrid_wide: true
   complete: true
   merge: true
-  extend: true
   leaf: true
   leaf_mode: 3
   dedupe: true
   complete_extent: true
   table_geo: true
   squeeze: true
-  sign: true
   head_fill: true
   last_column: true
   merge_apart: true
 form_options:
   acroform: true
-  acro_clean: true
   checkbox_ink: true
 chart_options:
   measure: true
@@ -78,7 +76,6 @@ format_options:
   strike: true
   underline_missing: true
   unbold: true
-  list_marker: true
 text_options:
   respell: true
   empty_read: true
@@ -102,7 +99,6 @@ tier2_chart_options:
   per_chart_max_boxes: 6
   draft_format:  # fable_v4's chart request: draft tables keep PDF-drawn underlines in cells too
     underline: true
-  table_figures: true
   all_crops: false
 tier2_forms: true
 tier2_form_options:

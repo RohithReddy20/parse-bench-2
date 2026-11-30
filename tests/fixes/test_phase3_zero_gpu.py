@@ -149,7 +149,6 @@ def test_hybrid_v2_config_hash_unchanged_with_new_optional_fields():
     f3 = Config.load(REPO / "configs" / "frontier_v3.yaml")
     assert f3.table_options["table_geo"] is True
     assert f3.format_options["underline_missing"] is True
-    assert f3.form_options["acro_clean"] is True
     assert f3.form_options["route_blanks"] is True
 
 
@@ -167,7 +166,7 @@ def test_weak_table_skips_math_pages():
     assert not need
 
 
-def test_allow_table_figures_replaces_figure_table_without_chart_alt():
+def test_a_figure_without_chart_words_keeps_its_own_table():
     raw = (
         '<div data-bbox="50 40 950 100" data-label="Text"><p>Intro text.</p></div>'
         '<div data-bbox="50 120 950 600" data-label="Figure">'
@@ -175,12 +174,8 @@ def test_allow_table_figures_replaces_figure_table_without_chart_alt():
         "<table><tr><th>Year</th><th>Val</th></tr><tr><td>2024</td><td>99</td></tr></table></div>"
     )
     new_tbl = "<table><tr><th>Year</th><th>Val</th></tr><tr><td>2024</td><td>42</td></tr></table>"
-    md_old, ok_old = vlm_specialists.fuse_figure_charts(raw, [new_tbl], ocria_vector_measured=True)
-    assert not ok_old and "99" in md_old
-    md_new, ok_new = vlm_specialists.fuse_figure_charts(
-        raw, [new_tbl], ocria_vector_measured=True, allow_table_figures=True
-    )
-    assert ok_new and "42" in md_new and "99" not in md_new
+    md, ok = vlm_specialists.fuse_figure_charts(raw, [new_tbl], ocria_vector_measured=True)
+    assert not ok and "99" in md
 
 
 def test_route_blanks_prefers_ocria_when_chandra_omits_blank_fields():

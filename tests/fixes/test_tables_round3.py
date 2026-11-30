@@ -124,46 +124,6 @@ def test_the_table_stays_as_it_is_when_a_row_cannot_be_brought_to_the_narrower_w
     assert _fixed(md, _page(texts), {"squeeze": True}) == md
 
 
-# --- sign: a currency sign in a column of its own, for which the header has no cell -----------------------------
-
-SIGN_XS = (72, 150, 170, 250, 270, 350)
-SIGN_ROWS = [("Lease", "R", "52,333.13", "R", "1,239.50", "2025/09/30"), ("Cleaning", "R", "45,204.00", "R", "-", "2025/10/01"),
-             ("Security", "R", "3,105.00", "R", "1,552.50", "2025/10/02")]  # fmt: skip
-SIGN_HEAD = ("Project", "Value", "Previous", "Start")
-SIGNS = "<table>" + _row(*SIGN_HEAD, tag="th") + "".join(_row(*r) for r in SIGN_ROWS) + "</table>"
-
-
-def _sign_texts():
-    texts = [(x, 700, t) for x, t in zip((72, 170, 270, 350), SIGN_HEAD, strict=True)]
-    for i, row in enumerate(SIGN_ROWS):
-        texts += [(x, 680 - 15 * i, t) for x, t in zip(SIGN_XS, row, strict=True)]
-    return texts
-
-
-def test_a_currency_sign_column_without_a_header_joins_its_amounts():
-    out = _fixed(SIGNS, _page(_sign_texts()), {"sign": True})
-    assert _row(*SIGN_HEAD, tag="th") in out
-    assert _row("Lease", "R 52,333.13", "R 1,239.50", "2025/09/30") in out
-    assert _row("Cleaning", "R 45,204.00", "R -", "2025/10/01") in out
-    assert _row(*SIGN_ROWS[0]) in _fixed(SIGNS, _page(_sign_texts()), {})  # off by default
-
-
-def test_a_sign_column_with_a_header_of_its_own_stays_a_column():
-    head = ("Project", "Ccy", "Value", "Ccy", "Previous", "Start")
-    md = "<table>" + _row(*head, tag="th") + "".join(_row(*r) for r in SIGN_ROWS) + "</table>"
-    texts = _sign_texts() + [(150, 700, "Ccy"), (250, 700, "Ccy")]
-    assert _fixed(md, _page(texts), {"sign": True}) == md
-
-
-def test_codes_that_differ_from_row_to_row_are_not_signs():
-    rows = [("Lease", "A", "52,333.13", "R", "1,239.50", "2025/09/30"), *SIGN_ROWS[1:]]
-    md = "<table>" + _row(*SIGN_HEAD, tag="th") + "".join(_row(*r) for r in rows) + "</table>"
-    texts = [t for t in _sign_texts() if t != (150, 680, "R")] + [(150, 680, "A")]
-    out = _fixed(md, _page(texts), {"sign": True})
-    assert "<td>A</td><td>52,333.13</td>" in out and "<td>R</td><td>45,204.00</td>" in out  # "A", "R", "R": codes
-    assert "<td>R 1,239.50</td>" in out  # the other column holds one sign
-
-
 # --- head_fill: the last cells of a header row, from the row's line ---------------------------------------------
 
 FILL_XS = (72, 170, 230, 290, 350)
@@ -328,11 +288,10 @@ def test_round_three_options_leave_a_page_without_a_text_layer_alone():
     rendered.text_words = rendered.words = None
     options = {
         "squeeze": True,
-        "sign": True,
         "head_fill": True,
         "last_column": True,
         "merge": True,
         "merge_apart": True,
     }
-    for md in (ONCE_TOO_OFTEN, WIDE, SIGNS, FILL, SHORT_BODY, LEFT + "\n\n" + BETWEEN + "\n\n" + RIGHT):
+    for md in (ONCE_TOO_OFTEN, WIDE, FILL, SHORT_BODY, LEFT + "\n\n" + BETWEEN + "\n\n" + RIGHT):
         assert _fixed(md, rendered, options) == md

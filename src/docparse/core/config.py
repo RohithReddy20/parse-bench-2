@@ -27,7 +27,6 @@ TABLE_OPTIONS = frozenset(
         "regrid_wide",
         "complete",
         "merge",
-        "extend",
         "health",
         "unspan",
         "unspan_mode",
@@ -41,7 +40,6 @@ TABLE_OPTIONS = frozenset(
         "table_geo",
         # round three (PDF-grounded column and merge repairs)
         "squeeze",
-        "sign",
         "head_fill",
         "last_column",
         "merge_apart",
@@ -54,7 +52,7 @@ FORM_OPTIONS = frozenset(
     # blank-form repair (forms_blank.py), not `blank_forms`
     | {
         "mini_tables", "table_rows", "box_grids", "bare_ticks", "field_lines", "table_clean", "acroform",
-        "comb_noise", "field_notes", "field_slots", "table_grids", "field_clean", "acro_clean", "blank_hints",
+        "comb_noise", "field_notes", "field_slots", "table_grids", "field_clean", "blank_hints",
         "n_blank_forms", "checkbox_ink", "route_blanks",
     }
 )  # fmt: skip
@@ -101,7 +99,7 @@ TIER2_CHART_OPTIONS = frozenset(
         "model", "enable_thinking", "temperature", "top_p", "top_k", "presence_penalty", "max_tokens",
         "use_ppdoclayout", "pp_chart_score", "per_chart_crops", "per_chart_min_union", "per_chart_max_boxes",
         "hint_max_chars", "hint_max_series", "prompt", "crop_zoom_to", "hint_chars", "fallback_plain", "samples",
-        "seed", "draft_format", "table_figures", "all_crops",
+        "seed", "draft_format", "all_crops",
     }
 )  # fmt: skip
 # Tier-2 draft-guided form refinement

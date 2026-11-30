@@ -338,24 +338,17 @@ def _tier2_markdown(
     answer: str,
     chart_figure: bool,
     drop_furniture: bool,
-    table_figures: bool = True,
 ) -> str | None:
     """The page with the Tier-2 chart tables: in Chandra's chart `Figure` blocks, or (for charts only PP-DocLayoutV3
-    saw) appended with their titles, minus the tables Chandra already read. None when the answer changes nothing.
-    With `table_figures`, a `Figure` block holding a table also takes them (the chart was confirmed by a detector)."""
+    saw) appended with their titles, minus the tables Chandra already read. None when the answer changes nothing."""
     from docparse.models.adapters import vlm_specialists
 
     tables = _TABLE.findall(answer)
     if not tables:
         return None
-    has_tbl_fig = table_figures and any("<table" in f.body.lower() for f in vlm_specialists._figure_divs(raw_chandra))
-    if chart_figure or has_tbl_fig:
+    if chart_figure:
         fused_md, fused = vlm_specialists.fuse_figure_charts(
-            raw_chandra,
-            tables,
-            ocria_vector_measured=True,
-            drop_furniture=drop_furniture,
-            allow_table_figures=table_figures,
+            raw_chandra, tables, ocria_vector_measured=True, drop_furniture=drop_furniture
         )
         return fused_md if fused else None
     spans = [(start, end) for start, end, _, _ in _chandra_figures(raw_chandra)]
@@ -388,11 +381,9 @@ _BLANK_RUN = re.compile(r"_{4,}|\.{6,}")
 
 
 def _looks_like_form(markdown: str) -> bool:
-    """Signs of a form in a reading that carries no `Form` block: a checkbox, runs of blanks to write on, or several
-    one- or two-row tables (boxed fields)."""
-    if _CHECKBOX.search(markdown) or len(_BLANK_RUN.findall(markdown)) >= 3:
-        return True
-    return sum(1 for t in _TABLE.findall(markdown) if len(_ROW.findall(t)) <= 2) >= 3
+    """Signs of a form in a reading that carries no `Form` block: a checkbox, or runs of blanks to write on. (Small
+    tables alone are no sign: a report's two-row tables would be rewritten as `caption: value` lines.)"""
+    return bool(_CHECKBOX.search(markdown)) or len(_BLANK_RUN.findall(markdown)) >= 3
 
 
 def _grid_table_count(markdown: str) -> int:
@@ -982,24 +973,26 @@ def parse(pdf_bytes: bytes, config: Config, client: ModelClient) -> ParseResult:
                                 waiting_more = True
                                 continue
                             for slot, r in zip(extra_reads, more, strict=True):
-                                slot.append(qwen_tier2.read_tier2_result(r))
+                                slot.append((r, qwen_tier2.read_tier2_result(r)))
                         if waiting_more:
                             continue
                     # a cut-off or looping answer, or one without a table, leaves the page as read without it
                     t2_good = []
+                    voted: list[ModelResult] = []  # the extra samples a kept read was voted with
                     for (r, x), others in zip(t2_reads, extra_reads, strict=True):
                         if not (x.usable and _TABLE.search(x.markdown)):
                             continue
-                        peers = [o.markdown for o in others if o.usable and _TABLE.search(o.markdown)]
+                        peers = [(o_r, o) for o_r, o in others if o.usable and _TABLE.search(o.markdown)]
                         if peers:
                             from dataclasses import replace
 
                             from docparse.fixes.chart_vote import fuse_reads
 
-                            x = replace(x, markdown=fuse_reads([x.markdown, *peers]))
+                            x = replace(x, markdown=fuse_reads([x.markdown, *(o.markdown for _, o in peers)]))
+                            voted += [o_r for o_r, _ in peers]
                         t2_good.append((r, x))
                     if per_chart and opts.get("all_crops", True) and len(t2_good) < len(t2_calls):
-                        t2_good = []  # one chart of several unread: the page keeps its own reading of them all
+                        t2_good, voted = [], []  # one chart of several unread: the page keeps its own reading
                     t2_markdown = None
                     if t2_good:
                         answer = "\n\n".join(x.markdown for _, x in t2_good)
@@ -1009,11 +1002,10 @@ def parse(pdf_bytes: bytes, config: Config, client: ModelClient) -> ParseResult:
                             answer,
                             ch_has_chart,
                             config.strip_furniture,
-                            table_figures=bool(opts.get("table_figures", True)),
                         )
                     if t2_markdown is not None:
                         markdown = t2_markdown
-                        used += [r for r, _ in t2_good]
+                        used += [r for r, _ in t2_good] + voted
                         tier2_chart_used = True
             # Tier-2 forms, then tables (or tables first with `before_forms`); a page already escalated to Tier-2
             # (a form page, or a table re-read that was kept) is never escalated twice

@@ -12,6 +12,7 @@ chart VLM) is tested here FIRST (~30s CPU / ~$0.30 Modal or $0 Colab) before eve
 from __future__ import annotations
 
 import argparse
+import glob
 import json
 import re
 import shutil
@@ -315,7 +316,7 @@ def _score_pb2_subset(run_dir: Path, name: str, cfg: Config, pb_ids: list[str], 
     for eid in pb_ids:
         sub, stem = split_example_id(eid)
         (gt_view / sub).mkdir(parents=True, exist_ok=True)
-        for src in (gt_real / sub).glob(f"{stem}.*"):
+        for src in (gt_real / sub).glob(f"{glob.escape(stem)}.*"):
             dst = gt_view / sub / src.name
             if not dst.exists():
                 dst.symlink_to(src)

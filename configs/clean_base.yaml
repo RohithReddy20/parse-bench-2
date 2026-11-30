@@ -22,7 +22,6 @@ table_options:
   regrid_wide: true
   complete: true
   merge: true
-  extend: true
   leaf: true
   leaf_mode: 3
   dedupe: true
@@ -43,7 +42,6 @@ format_options:
   cell_strike: true
   strike: true
   unbold: true
-  list_marker: true
 text_options:
   respell: true
   empty_read: true

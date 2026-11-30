@@ -196,7 +196,6 @@ def test_repair_acroform_fills_missing_values_and_corrects_marks_end_to_end():
     out = repair_acroform(md, rendered, data, 0)
     assert out == "Name: Jane Q. Doe\nPIN:\nCode:\n[x] Married\n[ ] Single\n"  # no password/hidden values
     assert repair_acroform(out, rendered, data, 0) == out  # idempotent: present values are not repeated
-    assert repair_acroform(md, rendered, data, 0, do_id_boxes=False) == md
 
 
 def test_text_widgets_on_unreadable_input_are_empty():
