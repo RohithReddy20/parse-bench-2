@@ -1,0 +1,25 @@
+src/docparse/pipeline.py
+  s_4126699a5b36b5::t_d6e55cd236e8fc 870-893,1033-1034,1043-1054,1057-1059
+src/docparse/core/config.py
+  s_4126699a5b36b5::t_72329ac6544355 108,144-145
+configs/open90_v6.yaml
+  s_4126699a5b36b5::t_72329ac6544355 7-9
+configs/open90_v6_full.yaml
+  s_4126699a5b36b5::t_72329ac6544355 1-169
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "20c5e9462d184a9fc2db30f2a14fb263396ebad8",
+  "prompts": {},
+  "sessions": {
+    "s_4126699a5b36b5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "44857363-500f-4f03-a73c-f5ad5713887a",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Rohith <rohithreddyrohi18@gmail.com>"
+    }
+  }
+}
