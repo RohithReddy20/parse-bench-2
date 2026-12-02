@@ -120,6 +120,23 @@ def _ocria_markdown(
     return write_page(pg), tables, vector_measured
 
 
+def _densify_charts(page, rp, pdf_bytes: bytes, index: int, opts: dict) -> None:
+    """Every yearly point of the page's drawn line charts in the year tables that sample them (`charts_dense`)."""
+    if not opts.get("densify") or not any(r.kind == "table" for r in page.regions):
+        return
+    from docparse.fixes.charts_dense import densify_tables
+    from docparse.fixes.layout_refine import words_in_points
+    from docparse.pdf.graphics import load_shapes
+
+    selected = [(region, region.selected) for region in page.regions]
+    try:
+        densify_tables(page, words_in_points(rp), load_shapes(pdf_bytes, index), opts)
+    except Exception as exc:  # unusual geometry must never cost the page: keep the reading, record why
+        for region, chosen in selected:
+            region.selected = chosen
+        page.findings.append(Finding(check="charts.dense", evidence=f"{type(exc).__name__}: {exc}"))
+
+
 def _tokens(text: str) -> set[str]:
     return set(re.findall(r"[a-z0-9]{2,}", re.sub(r"<[^>]+>", " ", text).lower()))
 
@@ -1083,6 +1100,7 @@ def parse(pdf_bytes: bytes, config: Config, client: ModelClient) -> ParseResult:
                     for region in page.regions:
                         region.selected = region.candidates[0].id
                     page.findings.append(Finding(check="charts.vector", evidence=f"{type(exc).__name__}: {exc}"))
+            _densify_charts(page, rp, pdf_bytes, index, config.chart_options)
             page.cost = CostRecord(
                 calls=len(used),
                 gpu_seconds=sum(r.gpu_seconds or 0.0 for r in used),
@@ -1178,6 +1196,7 @@ def parse(pdf_bytes: bytes, config: Config, client: ModelClient) -> ParseResult:
                     for region in page.regions:
                         region.selected = region.candidates[0].id
                     page.findings.append(Finding(check="charts.vector", evidence=f"{type(exc).__name__}: {exc}"))
+            _densify_charts(page, rp, pdf_bytes, index, config.chart_options)
             billed = [result, *t_used, *f_used]
             page.cost = CostRecord(
                 calls=len(billed),
