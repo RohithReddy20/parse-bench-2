@@ -1,0 +1,26 @@
+configs/open90_v6_full.yaml
+  s_4126699a5b36b5::t_f23d26f2f40849 1-4,14
+configs/open90_v6.yaml
+  s_4126699a5b36b5::t_f23d26f2f40849 8-11
+docs/results/2026-12-02-open90-v6-colab-results.md
+  s_4126699a5b36b5::t_e1ccaf596c2d9c 1-156
+  s_4126699a5b36b5::t_7eabeacb960433 157
+configs/open90_v6_jury.yaml
+  s_4126699a5b36b5::t_f23d26f2f40849 1-3
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "6146f3ff85f51abcba8ab781428d64adc28cf210",
+  "prompts": {},
+  "sessions": {
+    "s_4126699a5b36b5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "44857363-500f-4f03-a73c-f5ad5713887a",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Rohith <rohithreddyrohi18@gmail.com>"
+    }
+  }
+}
