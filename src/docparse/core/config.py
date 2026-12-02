@@ -105,6 +105,7 @@ TIER2_CHART_OPTIONS = frozenset(
         "use_ppdoclayout", "pp_chart_score", "per_chart_crops", "per_chart_min_union", "per_chart_max_boxes",
         "hint_max_chars", "hint_max_series", "prompt", "crop_zoom_to", "hint_chars", "fallback_plain", "samples",
         "seed", "draft_format", "all_crops",
+        "arbiter",  # a visual arbiter picks among chart reads that disagree in structure (fixes/arbiter.py)
     }
 )  # fmt: skip
 # Tier-2 draft-guided form refinement
@@ -140,7 +141,8 @@ class Config(BaseModel):
     # (`jury.JURORS`), `jury_margin` = how much more every juror must resemble the other reading, `jury_min` =
     # how many jurors must have a usable reading, `jury_tables` = also on pages with a table (measured: no
     # reliable gain), `jury_standin` = use the jurors' published benchmark readings instead of running them
-    # (offline estimates only).
+    # (offline estimates only). `arbiter` = options of the visual table arbiter (fixes/arbiter.py: `model`,
+    # `min_share`, `min_cells`), asked where the two readings' tables disagree; unset = no arbiter.
     select_options: dict[str, Any] = Field(default_factory=dict)
     chandra_model: ModelRef | None = None
     # Drop Page-Header and Page-Footer blocks when the reader tags page furniture (e.g. Chandra layout blocks)

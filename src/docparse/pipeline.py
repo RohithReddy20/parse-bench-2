@@ -867,6 +867,30 @@ def parse(pdf_bytes: bytes, config: Config, client: ModelClient) -> ParseResult:
                 if verdict or (verdict is None and prefer_alternative(ch_read.markdown, sec_md_cached, rp, sel_opts)):
                     ch_ok = False
                     selected_alt = True
+        # where the two readings were compared and their tables disagree, a visual arbiter looks at the page
+        # (`select_options.arbiter`, fixes/arbiter.py); pages the Tier-2 form step rewrites are left to it
+        arb_opts = config.select_options.get("arbiter")
+        if (
+            arb_opts
+            and sec_md_cached is not None
+            and ch_read is not None
+            and read is not None
+            and read.finish_reason != "length"
+        ):
+            ch_md = full_ch_md or ch_read.markdown
+            form_page = config.tier2_forms and _is_form_page(
+                ch_read.raw_answer, ch_md, pdf_bytes, index, config.tier2_form_options
+            )
+            if not form_page:
+                from docparse.fixes.arbiter import arbitrate_tables, table_crop
+
+                crop = table_crop(rp.image, ch_read.raw_answer)
+                arb = arbitrate_tables(rp.image, ch_md, sec_md_cached, client, arb_opts, crop=crop, meta=meta)
+                if arb.pending:
+                    pending += arb.pending
+                    continue
+                if arb.choice is not None:
+                    ch_ok, selected_alt = arb.choice == 0, arb.choice == 1
         if use_chandra and ch_ok and ch_read is not None and use_form_route and read is not None:
             from docparse.fixes.fallback import has_math
             from docparse.fixes.layout_refine import words_in_points
@@ -1006,7 +1030,8 @@ def parse(pdf_bytes: bytes, config: Config, client: ModelClient) -> ParseResult:
                     # a cut-off or looping answer, or one without a table, leaves the page as read without it
                     t2_good = []
                     voted: list[ModelResult] = []  # the extra samples a kept read was voted with
-                    for (r, x), others in zip(t2_reads, extra_reads, strict=True):
+                    arb_wait: list[str] = []  # arbiter calls still to run (`tier2_chart_options.arbiter`)
+                    for k, ((r, x), others) in enumerate(zip(t2_reads, extra_reads, strict=True)):
                         if not (x.usable and _TABLE.search(x.markdown)):
                             continue
                         peers = [(o_r, o) for o_r, o in others if o.usable and _TABLE.search(o.markdown)]
@@ -1015,9 +1040,23 @@ def parse(pdf_bytes: bytes, config: Config, client: ModelClient) -> ParseResult:
 
                             from docparse.fixes.chart_vote import fuse_reads
 
-                            x = replace(x, markdown=fuse_reads([x.markdown, *(o.markdown for _, o in peers)]))
+                            reads_k = [x.markdown, *(o.markdown for _, o in peers)]
+                            if opts.get("arbiter"):  # reads that disagree in structure: the arbiter sees the chart
+                                from docparse.fixes.arbiter import arbitrate_charts, call_images
+
+                                chart_arb = arbitrate_charts(
+                                    call_images(*t2_calls[k]), reads_k, client, opts["arbiter"], meta=meta
+                                )
+                                arb_wait += chart_arb.pending
+                                voted += chart_arb.used
+                                x = replace(x, markdown=chart_arb.markdown)
+                            else:
+                                x = replace(x, markdown=fuse_reads(reads_k))
                             voted += [o_r for o_r, _ in peers]
                         t2_good.append((r, x))
+                    if arb_wait:
+                        pending += list(dict.fromkeys(arb_wait))
+                        continue
                     if per_chart and opts.get("all_crops", True) and len(t2_good) < len(t2_calls):
                         t2_good, voted = [], []  # one chart of several unread: the page keeps its own reading
                     t2_markdown = None
