@@ -1,0 +1,40 @@
+src/docparse/fixes/jury.py
+  s_4126699a5b36b5::t_a587ea83a14ed4 1-137
+tests/fixes/test_jury.py
+  s_4126699a5b36b5::t_842e9635af8a83 242-244,247
+  s_4126699a5b36b5::t_12ac64243c2402 1-239
+  s_4126699a5b36b5::t_7eef6a53a50c95 240-241,245-246,248-251
+src/docparse/core/config.py
+  s_4126699a5b36b5::t_7eef6a53a50c95 138-142,251-256
+configs/open90_v6.yaml
+  s_4126699a5b36b5::t_271c96f076fbb5 1-154
+src/docparse/fixes/select.py
+  s_4126699a5b36b5::t_4f61702a8ed326 316-322,329-330
+  s_4126699a5b36b5::t_a8aae81516da80 20
+src/docparse/pipeline.py
+  s_4126699a5b36b5::t_ba12243f0bb82a 857-867
+src/docparse/models/adapters/dots_mocr.py
+  s_4126699a5b36b5::t_09d55f9fa77bf9 1-122
+src/evalkit/standin.py
+  s_4126699a5b36b5::t_0d29bb7d22537a 136-137
+  s_4126699a5b36b5::t_222212a30086c5 121-135,138-169
+src/docparse/models/adapters/lighton.py
+  s_4126699a5b36b5::t_d3dcfda4dacb47 1-72,74-98
+  s_4126699a5b36b5::t_2d49af626ef7ab 73
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "78a8bbc7b8154507755d1dac5f80b844e6692f90",
+  "prompts": {},
+  "sessions": {
+    "s_4126699a5b36b5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "44857363-500f-4f03-a73c-f5ad5713887a",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Rohith <rohithreddyrohi18@gmail.com>"
+    }
+  }
+}
