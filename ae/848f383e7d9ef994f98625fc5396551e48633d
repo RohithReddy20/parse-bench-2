@@ -1,0 +1,32 @@
+tests/fixes/test_jury.py
+  s_4126699a5b36b5::t_b686fe63888216 89-95
+src/docparse/fixes/select.py
+  s_4126699a5b36b5::t_b686fe63888216 323-330,334-335,337
+src/docparse/fixes/jury.py
+  s_4126699a5b36b5::t_b686fe63888216 5-6,126-127
+src/docparse/core/config.py
+  s_4126699a5b36b5::t_b686fe63888216 140-143
+configs/open90_v6_jury.yaml
+  s_4126699a5b36b5::t_e43cf308d5f270 1-159
+docs/results/2026-12-02-open90-v6-merge-and-jury.md
+  s_4126699a5b36b5::t_4416cd76f91168 1-6,17-18,22-37,40-98,101-153,180-210
+  s_4126699a5b36b5::t_f47b70a729513e 7-16,19-21,154-179
+  s_4126699a5b36b5::t_3ab3f63929b442 38-39,99-100
+  s_4126699a5b36b5::t_e6a981447c19b4 211-253
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "ae848f383e7d9ef994f98625fc5396551e48633d",
+  "prompts": {},
+  "sessions": {
+    "s_4126699a5b36b5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "44857363-500f-4f03-a73c-f5ad5713887a",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Rohith <rohithreddyrohi18@gmail.com>"
+    }
+  }
+}
