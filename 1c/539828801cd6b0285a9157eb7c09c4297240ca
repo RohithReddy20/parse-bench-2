@@ -1,0 +1,19 @@
+src/docparse/pipeline.py
+  s_4126699a5b36b5::t_3c5344e3543fb9 873,893,936,1251
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "1c539828801cd6b0285a9157eb7c09c4297240ca",
+  "prompts": {},
+  "sessions": {
+    "s_4126699a5b36b5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "44857363-500f-4f03-a73c-f5ad5713887a",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Rohith <rohithreddyrohi18@gmail.com>"
+    }
+  }
+}
