@@ -2,7 +2,8 @@
 
 On a born-digital page the PDF's text layer says which of the pipeline's two readings is right
 (`select.prefer_alternative`). A scan has no such evidence, so other open-weight readers read the page too, and the
-reading theirs resemble more is kept (`select.jury_choice`). A juror's reading is never shown: it only votes.
+other reading replaces the primary one only when every juror's reading resembles it more (`select.jury_choice`).
+A juror's reading is never shown: it only votes.
 
 A juror is asked only when its vote can matter: both readings exist, they differ in their words, and the page is
 in scope (no healthy text layer; no table in either reading unless `jury_tables`).
@@ -122,8 +123,8 @@ def consult(
     """The jury's verdict on the page's two readings, and the keys of juror calls still to be run.
 
     The verdict is True for the alternative reading, False for the primary one, and None when the page is out of
-    scope, a juror call is still to be run, fewer than `jury_min` jurors have a usable reading, or the two
-    readings are within `jury_margin` of each other."""
+    scope, a juror call is still to be run, fewer than `jury_min` jurors have a usable reading, or the jurors do
+    not all side with the same reading by more than `jury_margin`."""
     names = list(options.get("jury") or [])
     if not names or not in_scope(primary_md, alt_md, rendered, options):
         return None, []

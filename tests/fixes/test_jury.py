@@ -86,6 +86,13 @@ def test_jury_abstains_without_jurors_or_within_the_margin():
     assert jury_choice("a b c", "a b d", ["a b"], margin=0.5) is None
 
 
+def test_jury_abstains_when_the_jurors_disagree():
+    with_primary = "Samuel Pinsky bought the line in 1954 and ended passenger service"
+    assert jury_choice(PRIMARY, ALT, [JUROR, JUROR]) is True
+    assert jury_choice(PRIMARY, ALT, [JUROR, with_primary]) is None
+    assert jury_choice(PRIMARY, ALT, [with_primary, with_primary]) is False
+
+
 # --------------------------------------------------------------------------- the juror adapters
 
 

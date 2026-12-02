@@ -1,0 +1,253 @@
+# open90_v6: the merge, a two-model scan jury, and the ParseBench-only GPU manifest
+
+Date: 2026-12-02. Branch `open90-v6`. No GPU was used. Every score is a CPU replay of the model-call cache on
+ParseBench 2 **dev** pages; no check page was opened or scored, and RealDocBench and olmOCR-bench were not run
+(milestone gates).
+
+**The two audited branches are merged, and the scan jury is built: on a page without a usable text layer and
+without a table, LightOnOCR-3-4B and dots.mocr read the page too, and OCRia-1's reading replaces Chandra's only
+when both resemble it more. With the two models' published readings as stand-ins, the dev text dimension gains
++0.63 and dev formatting loses 0.15, which is +0.08 overall on dev.** The jury changes 29 of the 99 dev text cases
+it is asked about (24 up, 5 down; 75.53 to 78.06 on those 99). It is an estimate until the jurors are run: the
+stand-in readings are the leaderboard's, not the pipeline's own calls.
+
+- **Juror set:** LightOnOCR-3-4B plus dots.mocr (4.5B and 3.0B), unanimous vote. Infinity-Parser2-Pro (35B) as a
+  third juror adds +0.35 on the 86 dev scans measured, which is three pages; it is not worth a 70 GB model and a
+  third adapter.
+- **Tables:** the jury stays off every page with a table. On the 82 dev scanned complex-header pages, three
+  general table similarities each change sign with the margin (section 3.3).
+- **GPU manifest, ParseBench only (section 4):** 326 juror calls (163 pages, each read by both jurors), about 15
+  minutes on one RTX PRO 6000, next to the 602 Qwen3.8 calls of wave 1 (600 `qwen/form-kv-v3`, 2 `qwen/chart-v2b`).
+- **A score of 90 does not come from this.** The jury is worth about +0.1 overall.
+
+## 1. The merge
+
+`open90-charts-scans-plan` (`d79a3dd`) merged into `open90-tables-clean` (`56cbc25`) without conflicts
+(`a19fe5a`; `core/config.py` merged automatically). On the merged base, before any new code:
+`uv run pytest -q` 664 passed, `uv run ruff check src tests` clean.
+
+`configs/open90_v6.yaml` is `configs/mixed_v5.yaml` plus `table_options.stacked: true`,
+`chart_options.densify: true` and `chart_options.wide_ticks: true`. Its table options equal
+`open90_tables.yaml`'s and its chart options equal `open90_charts.yaml`'s. The jury is not on in it;
+`configs/open90_v6_jury.yaml` adds it.
+
+## 2. The scan jury
+
+**The problem.** On a born-digital page the PDF's text layer says which of the two readings (Chandra-OCR-2,
+OCRia-1) is right. A scan has no such evidence, so Chandra's reading is always kept there, although OCRia-1's is
+the better one on 25 of the 54 dev scanned text pages where the two differ and neither has a table (Chandra's
+on 22). Over the 86 dev scanned text pages a perfect choice is worth +3.45, and always taking OCRia-1's -0.27.
+
+**The rule** (`fixes/jury.py`, `select.jury_choice`; `select_options.jury`).
+
+1. **Scope.** A page without a healthy text layer, where both readings are usable, differ in their words, hold no
+   formula (`skip_math`) and hold no table. Nothing is asked on any other page.
+2. **Jurors.** Other open-weight readers read the page image. Their readings are never shown; they only vote.
+3. **Similarity** (`select.reading_similarity`). The mean of three F1 scores between two readings: their words,
+   their tokens with a digit, and their neighbouring word pairs. It is the pipeline's own measure, not the
+   benchmark's scorer.
+4. **Vote.** OCRia-1's reading replaces Chandra's only when every juror's reading resembles it more. A split
+   vote, a missing juror (`jury_min: 2`) or an unusable answer (empty, cut off, not in the model's format) keeps
+   Chandra's.
+
+Nothing in it looks at a file name, a document type or a benchmark's wording.
+
+**The juror requests are the ones ParseBench itself sends** (run-llama/ParseBench@6e4479a), so the published
+readings are the nearest available stand-in for the pipeline's own calls:
+
+| juror | Hugging Face repo, revision | leaderboard pipeline | request |
+|---|---|---|---|
+| `lighton3_4b` (`models/adapters/lighton.py`) | `lightonai/LightOnOCR-3-4B` @ `b71010f0`, 4.5B, Apache-2.0 | `lightonocr3_4b_vllm` | page image capped at 5M pixels, then the prompt `grounding`; temperature 0.1, 12,288 new tokens, thinking off. Answer: `![label](x1,y1,x2,y2) text` blocks; the boxes are dropped |
+| `dots_mocr` (`models/adapters/dots_mocr.py`) | `dots-studio/dots.mocr` @ `7c53434c`, 3.0B, MIT plus the dots.mocr licence agreement | `dots_ocr_1_5_parse` (the model's own card names this pipeline as its ParseBench 2 entry) | ParseBench's `PROMPT_LAYOUT_ALL_EN_V1_5` verbatim, then the page image at 300 DPI; temperature 0.1, top_p 0.9, 16,384 new tokens. Answer: a JSON list of `{bbox, category, text}`; the boxes are dropped |
+
+- The fable-push90 LightOnOCR adapter sent the model card's plain transcription request (empty prompt, 2,048 px,
+  4,096 tokens). The published readings were made with the grounding request, so the adapter now sends that.
+- ParseBench's dots.mocr prompt differs from the model card's `prompt_layout_all_en` in one rule: chart pictures
+  are read as tables. The adapter uses ParseBench's.
+- Server flags the two models need are in each adapter's docstring (`--max-model-len 24576` for LightOnOCR;
+  `--trust-remote-code --chat-template-content-format string` for dots.mocr).
+
+**Stand-ins** (`select_options.jury_standin: true`, offline estimates only). Each juror's reading is then the one
+published in `llamaindex/ParseBench-2-results`, stored in the model-call cache by `evalkit.standin.import_juror`
+under the page's pixel hash. A juror with no published reading for a page is absent, and a stand-in lookup can
+never become a planned model call.
+
+## 3. Stand-in ablation (dev scanned pages only)
+
+**Pages.** The 181 dev cases, outside the layout subset, whose PDF has no text layer (under 50 characters): text 86,
+complex_table_headers 82, tables 5, strikeout 3, underline 3, charts 1, forms 1. Base: `open90_v6` with
+`tier2_forms=false` (the post-audit form answers are not in the cache), run `v6j-base`: scanned text 80.76,
+scanned complex headers 74.75. Each row below is a full pipeline replay of those 181 cases. The interval is a
+paired bootstrap over pages (5,000 draws).
+
+### 3.1 Text: juror subsets, mean vote (the fable-push90 rule)
+
+The reading whose mean similarity to the jurors is higher wins.
+
+| jurors | scanned text, text_next (86 pages) | pages up / down | 95% interval | text formatting (80 pages) |
+|---|---:|---:|---|---:|
+| LightOnOCR-3-4B | +1.31 | 19 / 5 | -0.64 to +3.23 | -0.06 |
+| dots.mocr | +1.09 | 17 / 7 | -0.60 to +2.91 | -0.25 |
+| LightOnOCR-3-4B + dots.mocr | +0.95 | 20 / 7 | -0.97 to +2.86 | -0.26 |
+| LightOnOCR-3-4B + dots.mocr + Infinity-Parser2-Pro | +1.05 | 19 / 6 | -0.94 to +3.02 | -0.27 |
+| Infinity-Parser2-Pro | +1.09 | 19 / 6 | -1.62 to +3.87 | -1.31 |
+| all six stand-ins (those three, Surya 2, MinerU2.5-Pro, Qwen3.8-27B) | +1.88 | 22 / 5 | +0.34 to +3.64 | -0.16 |
+
+- **Every small jury gains, and none of the gains is distinguishable from zero or from each other.** Adding a
+  juror to LightOnOCR-3-4B does not help under this rule.
+- **Why it is noisy.** The two readings of a page usually differ in a few words, so the similarity differences
+  are small: for LightOnOCR-3-4B they are under 0.02 on 34 of the 54 in-scope pages. The mean then follows
+  whichever juror shares a
+  misreading with one of the two. A margin does not help: with LightOnOCR-3-4B alone and a margin of 0.02 the
+  result is -0.25 (5 up, 2 down), because the two largest losses have large margins.
+
+### 3.2 Text: unanimous vote (the rule kept)
+
+The alternative wins only when every juror resembles it more.
+
+| jurors | scanned text, text_next (86 pages) | pages up / down | 95% interval | text formatting (80 pages) |
+|---|---:|---:|---|---:|
+| **LightOnOCR-3-4B + dots.mocr** | **+1.51** | **14 / 3** | **+0.24 to +3.09** | **-0.08 (8 up, 8 down)** |
+| LightOnOCR-3-4B + Infinity-Parser2-Pro | +1.60 | 17 / 2 | -0.14 to +3.42 | -0.13 |
+| dots.mocr + Infinity-Parser2-Pro | +1.55 | 15 / 2 | +0.05 to +3.27 | -0.33 |
+| LightOnOCR-3-4B + dots.mocr + Infinity-Parser2-Pro | +1.86 | 13 / 0 | +0.74 to +3.39 | -0.14 |
+| all six stand-ins | +0.79 | 8 / 0 | +0.25 to +1.48 | -0.27 |
+
+- **Two jurors that must agree beat either alone and beat their mean** (+1.51 against +1.31, +1.09 and +0.95),
+  with fewer pages changed and fewer losses (3 against 5 to 7).
+- **The third juror is not worth its cost.** Infinity-Parser2-Pro turns 14 up / 3 down into 13 up / 0 down, a
+  difference of +0.35 that rests on three pages. It is a 35B model (about 70 GB), and ParseBench runs it through
+  its own client with a second pass over figures, so it needs a larger adapter.
+- **Six jurors are too many for unanimity:** they rarely all agree (8 pages).
+- Requiring both jurors to be present (`jury_min: 2`) gives the same +1.51. A margin of 0.005 gives +1.17 (10 up,
+  1 down); the margin stays 0.
+- **Caution.** The unanimous rule was chosen on these same 86 pages after the mean vote turned out noisy, so
+  +1.51 is somewhat optimistic. Check will say how much.
+
+**Kept:** `select_options.jury: [lighton3_4b, dots_mocr]`, `jury_min: 2`, unanimous, no margin
+(`configs/open90_v6_jury.yaml`).
+
+### 3.3 Tables: no similarity holds up, so the jury stays off table pages
+
+`jury_tables: true` lets the jury also decide pages where a reading has a table; 58 of the 82 dev scanned
+complex-header pages are then in scope (perfect choice +3.14, always OCRia-1 -5.11). Replays, table_next over the
+82 pages, with `select.page_similarity` (the word similarity averaged with a table similarity: F1 of
+(row label, column heading, value) records, with partial credit for a value that keeps its row or its column):
+
+| jurors, vote | margin 0 | margin 0.02 | margin 0.05 |
+|---|---:|---:|---:|
+| LightOnOCR-3-4B, mean | -1.41 (13 up / 15 down) | +0.44 (8 / 5) | +1.50 (5 / 1) |
+| dots.mocr, mean | -1.74 (13 / 12) | +0.69 (10 / 5) | +0.59 (4 / 1) |
+| LightOnOCR-3-4B + dots.mocr, unanimous | -0.92 (11 / 8) | +0.66 (6 / 2) | +0.68 (3 / 0) |
+| + Infinity-Parser2-Pro, unanimous | +0.15 (11 / 5) | +0.76 (5 / 1) | +0.68 (3 / 0) |
+
+- At no margin the jury loses; with a margin it gains on three to six pages, and every interval includes zero
+  (the best, +1.50, is 0.00 to +3.82).
+- The same holds offline for the table records alone and for the words alone: each is negative at margin 0 for
+  the two-juror jury (-0.58 and -0.63) and turns positive only once a margin leaves a handful of pages.
+- A sign that depends on the margin is a tuned threshold, not a signal. **The jury is strictly off pages with a
+  table** (`jury_tables` is off; it exists only so that this measurement can be repeated). Scanned tables are the
+  visual arbiter's work (`open90-arbiters`).
+
+### 3.4 The whole dev fold
+
+The 86 pages above are the dev scans with no text layer at all. The pipeline's own test is wider: a page is out
+of the text layer's reach when the layer is missing, hidden under an image (an OCR layer), badly mapped or nearly
+empty. The plan of section 4 lists every case the jury asks about: 121 dev cases (text 99, layout 15, strikeout 3,
+headings 2, underline 2). Replaying exactly those, `open90_v6` against `open90_v6_jury` with stand-ins
+(`v6d-base`, `v6d-jury`; form rewrite off; layout cases with Tier-2 off as always, `v6d-lay-*`):
+
+| | cases | base | jury | pages up / down | 95% interval |
+|---|---:|---:|---:|---:|---|
+| text, text_next | 99 | 75.53 | 78.06 | 24 / 5 | +1.02 to +4.24 |
+| text, formatting | 99 | 90.75 | 89.93 | 12 / 16 | -2.05 to +0.17 |
+| headings, strikeout, underline | 7 | | unchanged | 0 / 0 | |
+| layout | 15 | 84.74 | 84.74 | 0 / 0 | |
+
+Every other dev case is untouched (no juror is asked). Over the whole dev fold (395 text cases):
+
+| dev dimension | change |
+|---|---:|
+| text | +0.63 |
+| formatting (text is 0.75 of it) | -0.15 |
+| tables, charts, layout, forms | 0.00 |
+| **overall (mean of six)** | **+0.08** |
+
+- The formatting loss is real and comes with the choice: when OCRia-1's reading replaces Chandra's, its bold,
+  italic and heading marks come with it, and they score a little lower on these pages. Carrying Chandra's marks
+  over to the chosen words is the obvious follow-up; it is not built.
+- Check has 40 such cases. It was not scored.
+
+## 4. GPU manifest, ParseBench 2 only (planned, not run)
+
+Plans: `fold_eval plan --fold all` over all 4,317 cases, for `open90_v6.yaml` (`runs/fable90/v6-plan-all`) and
+`open90_v6_jury.yaml` (`v6-plan-jury`). Counts are exact cache misses.
+
+| wave | model | request | calls | pages |
+|---|---|---|---:|---|
+| 1 | `Qwen/Qwen3.8-27B-FP8` | `qwen/form-kv-v3` | 600 | the post-audit form rewrite, 3,782 non-layout cases |
+| 1 | `Qwen/Qwen3.8-27B-FP8` | `qwen/chart-v2b` | 2 | 2 dev chart pages |
+| jury | `lightonai/LightOnOCR-3-4B` | `lightonocr-3/grounding` | 163 | 163 pages of 161 cases |
+| jury | `dots-studio/dots.mocr` | `dots.mocr/layout-all-en-v1.5` | 163 | the same 163 pages |
+| | | **total** | **928** | |
+
+- **Wave 1 is unchanged by the merge:** 600 of its 602 keys are the ones planned for mixed_v5 this morning
+  (`t1-all-plan`).
+- **The jury asks about 163 pages, not 249.** ParseBench 2 has 249 cases without a text layer (text 105, complex
+  headers 101, layout 29, others 14). The jury skips those with a table in either reading (nearly all complex-header
+  pages) and those whose two readings hold the same words, and it adds pages whose text layer exists but cannot be
+  trusted. The 161 cases: text 133, layout 21, strikeout 3, headings 2, underline 2; dev 121, check 40.
+- **Layout cases** are planned with the config as is, which also lists 130 Tier-2 calls on 108 layout cases
+  (`qwen/chart-v2b` 83, `qwen/chart-single-v2b` 42, `qwen/form-kv-v3` 5). They are not part of the wave: layout has
+  always been scored with the Tier-2 reads off (`--set tier2_charts=false --set tier2_forms=false`).
+
+**Time and cost** (CloudRift RTX PRO 6000, $1.95/h for one GPU, $3.90/h for two; 15 to 20 minutes from rent to
+serving).
+
+| work | output tokens | GPU time | basis |
+|---|---:|---|---|
+| wave 1, 602 Qwen3.8 calls | about 2.2M | about 66 GPU-minutes | 3,600 tokens per form rewrite; 550 tokens/s per GPU (2026-11-26 queue) |
+| jury, 326 calls | about 0.5M | under 6 minutes of generation, about 15 with two downloads (9 GB, 6 GB) and two server starts | 1,500 tokens per page at most (published readings: 2,974 and 2,205 characters a page, plus boxes); Chandra-OCR-2, a reader of the same size, ran 1,540 tokens/s per GPU here on 2026-11-26 |
+
+- **One GPU:** jurors, then wave 1: about 100 minutes with setup, **about $3.30**.
+- **Two GPUs:** Qwen3.8 on both, the jurors first on one of them: about 60 minutes with setup, **about $3.90**.
+- The juror estimate is not a measurement: neither juror has been served here.
+
+**Two things the plan shows that a run has to allow for.**
+
+- **Fill-in after the jurors.** A page waiting for its jurors is planned no further, so 4 of wave 1's form
+  rewrites sit behind juror pages, and where the jury takes OCRia-1's reading the form rewrite starts from another
+  draft. Run the jurors first, or re-plan after both waves; either way the fill-in is a handful of calls.
+- **Two form requests are not stable from run to run.** For 2 of the 600 pages the text-layer lines sent with the
+  form request differ between two plans of the same code (`forms/filled__mexico--05_SRE_OP-7--p1__typed`: `U so`
+  against `Uso`). The words are the same; the first page a process renders gets other line breaks than later
+  ones (`pipeline._layer_lines`). It predates this branch (mixed_v5's fill-in had 3 such calls). Until it is
+  fixed, a replay can miss the cache on these two pages, and the re-plan picks them up.
+
+**Shipping the inputs.** The juror manifests hold 321 page images (655 MB): dots.mocr takes the page as rendered,
+LightOnOCR-3-4B a copy capped at 5M pixels. From the Mac that is a 15-minute upload; rebuilding the blobs on the
+VM from the PDFs (`cloudrift-gpu-workflow`, pixel-hash alias) avoids it.
+
+## 5. Reproduce
+
+```bash
+S=<a scratch folder>; RUNS=~/.cache/docparse-v2/runs/fable90
+# the dev scanned cases (no text layer, layout subset left out) are listed with evalkit.pagestats.text_layer_chars
+BASE="--config configs/open90_v6.yaml --fold dev --ids $S/dev_scan_md.txt --set tier2_forms=false"
+uv run python -m evalkit.fold_eval score $BASE --name v6j-base
+# the kept jury, with stand-ins (unanimous vote; code at HEAD)
+uv run python -m evalkit.fold_eval score $BASE --set select_options.jury_standin=true \
+  --set 'select_options.jury=[lighton3_4b,dots_mocr]' --set select_options.jury_min=2 --name v6u-LD-min2
+# a third stand-in juror by its leaderboard pipeline name; tables with jury_tables
+uv run python -m evalkit.fold_eval score $BASE --set select_options.jury_standin=true \
+  --set 'select_options.jury=[lighton3_4b,dots_mocr,infinity_parser2_pro_deep]' --name v6u-LDI-m0
+uv run python -m evalkit.fold_eval score $BASE --set select_options.jury_standin=true \
+  --set 'select_options.jury=[lighton3_4b,dots_mocr]' --set select_options.jury_tables=true \
+  --set select_options.jury_margin=0.02 --name v6u-LD-T-m2
+# the mean-vote rows of 3.1 are replays of commit 78a8bbc (runs v6j-*)
+# the GPU manifests
+MD=text,headings,strikeout,underline,tables,complex_table_headers,financial_tables,insurance_filing_tables,dense_tables,charts,forms,fillable_forms
+uv run python -m evalkit.fold_eval plan --config configs/open90_v6.yaml --fold all --name v6-plan-all
+uv run python -m evalkit.fold_eval plan --config configs/open90_v6_jury.yaml --fold all --name v6-plan-jury
+uv run pytest -q tests/fixes/test_jury.py
+```

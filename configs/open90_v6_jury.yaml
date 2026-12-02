@@ -1,0 +1,159 @@
+# open90_v6_jury (2026-12-02): open90_v6 plus the scan jury. NOT SCORED YET: its juror calls have not been run.
+# - select_options.jury: on a page without a text layer whose two readings (Chandra-OCR-2, OCRia-1) differ in their
+#   words and hold no table, LightOnOCR-3-4B and dots.mocr read the page too. OCRia-1's reading replaces Chandra's
+#   only when both jurors' readings resemble it more (fixes/jury.py; similarity = F1 of words, of tokens with a
+#   digit and of neighbouring word pairs). Pages with a table are left alone: no table similarity gave a reliable
+#   gain on dev.
+# - Offline estimate with the jurors' published benchmark readings as stand-ins (add
+#   `--set select_options.jury_standin=true`): docs/results/2026-12-02-open90-v6-merge-and-jury.md.
+# Everything else is open90_v6 (mixed_v5 + table_options.stacked + chart_options.densify/wide_ticks).
+# Everything below is mixed_v5:
+#
+# 2026-11-30: the benchmark-fit rules were removed from the code (README, "Removed after the audit"); this file
+#   lost `acro_clean`, `extend`, `sign`, `list_marker` and `table_figures` and has not been scored since.
+# mixed_v5: mixed_v4 with the Qwen3.5-122B 3-strip table re-read off (`tier2_tables: false`). With every model call
+#   run (GPU fill-in of 2026-11-29), the re-read lowered dev and check scores (14 pages changed: 9 better without
+#   it, 4 worse) and changed nothing on RealDocBench; olmOCR-bench is +2 table tests without it
+#   (docs/results/2026-11-29-mixed-v5.md). The pipeline no longer needs the 122B model.
+# Everything else is mixed_v4:
+#
+# mixed_v4: frontier_v3 (parsebench-v2-research, 1e7e312) + fable_v4 (fable-push90, 6234238).
+# From frontier_v3: PDF-geometry table routing (`table_geo`), the Qwen3.5-122B 3-strip table re-read
+#   (`tier2_tables`), `pp_scan_arbiter` + `blank_drop` layout, and prose-only `underline_missing`.
+# From fable_v4: the Qwen3.8-27B chart stack (`v2b`, crops zoomed to 2048 px, full vector hint, plain re-read,
+#   three reads voted cell by cell), the `caption: value` form rewrite (`prompt: kv`, wide trigger, any reader),
+#   the text-layer reader selector (`select_options`, with fuse_words and picture carry-over) and the round-3
+#   table repairs except `merge_strict`.
+# Merge fixes (docs/results/2026-11-28-mixed-v4.md):
+# - `draft_format`: the chart model's draft tables carry the PDF-drawn underlines as in fable_v4's request, so
+#   fable_v4's measured chart reads are the ones replayed (the page itself keeps `underline_missing`).
+# - Tier-2 forms run before Tier-2 tables, and a page the wide form trigger fires on is not routed by table
+#   geometry (`wide_blocks_geo`); tables-first and the strict trigger ask for model calls neither parent made.
+# - `clear_grid_blanks`: blank-field markers the form rewrite writes into a data grid's empty cells are removed.
+# - `merge_strict` off (dev tables +0.20, insurance +0.34, dense -0.07); frontier_v3's `all_crops` guard off
+#   (no page changed on dev).
+reader: chandra_hybrid
+strip_furniture: false
+verify_pdf: true
+chandra_model:
+  repo: datalab-to/chandra-ocr-2
+  revision: af93b47dba1b47b6640c86ccf487ed2260ab9a09
+  dtype: bf16
+page_model:
+  repo: llamaindex/OCRia-1
+  revision: dae83aa51ecd0a8574d415d929a4d9e79348fd2a
+  dtype: bf16
+page_runtime: vllm-0.34.0
+prompt_sha: 907944f61490bf666cc93129d93d1537d9d6f872cc285c371c7889700b6f3e38
+dpi: 300
+fallback_below: 0.5
+upright_read: true
+layout: ground
+layout_attention: always
+layout_options:
+  tighten: true
+  tighten_pad: 0.15
+  native_text: true
+  orphans: true
+  orphan_ink: true
+  pp_arbiter: true
+  pp_keep_pictures: true
+  pp_add: true
+  pp_scan_arbiter: true
+  blank_drop: true
+table_options:
+  regrid: true
+  regrid_wide: true
+  complete: true
+  merge: true
+  leaf: true
+  leaf_mode: 3
+  dedupe: true
+  complete_extent: true
+  table_geo: true
+  squeeze: true
+  head_fill: true
+  last_column: true
+  merge_apart: true
+  stacked: true
+form_options:
+  acroform: true
+  checkbox_ink: true
+chart_options:
+  measure: true
+  labels: true
+  panels: true
+  lost: true
+  legend: true
+  titles: true
+  legend_min: 2
+  legend_override: true
+  panel_override: true
+  densify: true
+  wide_ticks: true
+format_options:
+  cell_strike: true
+  strike: true
+  underline_missing: true
+  unbold: true
+text_options:
+  respell: true
+  empty_read: true
+tier2_charts: true
+tier2_chart_options:
+  model: q38
+  prompt: v2b
+  crop_zoom_to: 2048
+  hint_chars: 10000
+  fallback_plain: true
+  samples: 3
+  enable_thinking: true
+  temperature: 0.6
+  top_p: 0.95
+  presence_penalty: 1.0
+  max_tokens: 20000
+  use_ppdoclayout: true
+  pp_chart_score: 0.40
+  per_chart_crops: true
+  per_chart_min_union: 0.32
+  per_chart_max_boxes: 6
+  draft_format:  # fable_v4's chart request: draft tables keep PDF-drawn underlines in cells too
+    underline: true
+  all_crops: false
+tier2_forms: true
+tier2_form_options:
+  model: q38
+  prompt: kv
+  wide: true
+  any_reader: true
+  wide_blocks_geo: true
+  clear_grid_blanks: true
+  enable_thinking: true
+  fallback_plain: true
+  temperature: 0.6
+  top_k: 20
+  top_p: 0.95
+  presence_penalty: 1.0
+  max_tokens: 12000
+  min_word_coverage: 0.93
+tier2_tables: false  # mixed_v5: the 122B re-read is off; its options below are unused
+tier2_table_options:
+  model: 122b
+  n_strips: 3
+  strip_overlap: 0.14
+  max_tokens: 16384
+  temperature: 0.1
+  top_p: 0.95
+  presence_penalty: 1.0
+  min_recall_trigger: 0.78
+  min_recall_gain: 0.05
+select_options:
+  layer_margin: 0.0
+  table_margin: 0.05
+  skip_math: true
+  keep_pictures: 25
+  fuse_words: true
+  jury:
+    - lighton3_4b
+    - dots_mocr
+  jury_min: 2

@@ -137,9 +137,10 @@ class Config(BaseModel):
     # choosing between the page's independent readings (fixes/select.py): `layer_margin` = how much better the
     # other reading must agree with a healthy PDF text layer to replace the primary one; empty = no selection.
     # On pages without a text layer a jury of other readers chooses (fixes/jury.py): `jury` = juror names
-    # (`jury.JURORS`), `jury_margin` = how much more the jurors must resemble the other reading, `jury_min` = how
-    # many jurors must have a usable reading, `jury_tables` = also on pages with a table, `jury_standin` = use
-    # the jurors' published benchmark readings instead of running them (offline estimates only).
+    # (`jury.JURORS`), `jury_margin` = how much more every juror must resemble the other reading, `jury_min` =
+    # how many jurors must have a usable reading, `jury_tables` = also on pages with a table (measured: no
+    # reliable gain), `jury_standin` = use the jurors' published benchmark readings instead of running them
+    # (offline estimates only).
     select_options: dict[str, Any] = Field(default_factory=dict)
     chandra_model: ModelRef | None = None
     # Drop Page-Header and Page-Footer blocks when the reader tags page furniture (e.g. Chandra layout blocks)
