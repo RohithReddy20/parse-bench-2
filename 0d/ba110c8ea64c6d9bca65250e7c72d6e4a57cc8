@@ -1,0 +1,21 @@
+docs/results/2026-12-02-open90-v6-merge-and-jury.md
+  s_4126699a5b36b5::t_2cdfa3fb37cb3d 273-274
+  s_4126699a5b36b5::t_8f6defe8453200 106-107
+  s_4126699a5b36b5::t_a2fc11517c86a5 21-25,36-38,236-272,275-295,312,315-321
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "0dba110c8ea64c6d9bca65250e7c72d6e4a57cc8",
+  "prompts": {},
+  "sessions": {
+    "s_4126699a5b36b5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "44857363-500f-4f03-a73c-f5ad5713887a",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Rohith <rohithreddyrohi18@gmail.com>"
+    }
+  }
+}
