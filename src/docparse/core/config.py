@@ -135,7 +135,11 @@ class Config(BaseModel):
     # - "chandra_hybrid": Chandra-OCR-2 primary + OCRia-1 fallback on length/loop & vector-chart Figure fusion
     reader: Literal["ocria", "chandra", "chandra_hybrid"] = "ocria"
     # choosing between the page's independent readings (fixes/select.py): `layer_margin` = how much better the
-    # other reading must agree with a healthy PDF text layer to replace the primary one; empty = no selection
+    # other reading must agree with a healthy PDF text layer to replace the primary one; empty = no selection.
+    # On pages without a text layer a jury of other readers chooses (fixes/jury.py): `jury` = juror names
+    # (`jury.JURORS`), `jury_margin` = how much more the jurors must resemble the other reading, `jury_min` = how
+    # many jurors must have a usable reading, `jury_tables` = also on pages with a table, `jury_standin` = use
+    # the jurors' published benchmark readings instead of running them (offline estimates only).
     select_options: dict[str, Any] = Field(default_factory=dict)
     chandra_model: ModelRef | None = None
     # Drop Page-Header and Page-Footer blocks when the reader tags page furniture (e.g. Chandra layout blocks)
@@ -244,4 +248,10 @@ class Config(BaseModel):
         unknown = set(data.get("fixes") or {}) - set(FIXES)
         if unknown:
             raise ValueError(f"unknown fix flag(s): {sorted(unknown)}")
+        select = data.get("select_options") or {}
+        if select.get("jury") and not select.get("jury_standin"):
+            from docparse.fixes.jury import JURORS
+
+            if not isinstance(select["jury"], list) or set(select["jury"]) - set(JURORS):
+                raise ValueError(f"select_options.jury must be a list of {sorted(JURORS)}: {select['jury']!r}")
         return cls.model_validate(data)

@@ -854,7 +854,17 @@ def parse(pdf_bytes: bytes, config: Config, client: ModelClient) -> ParseResult:
                     if is_tgeo and "table_margin" in config.select_options
                     else config.select_options
                 )
-                if prefer_alternative(ch_read.markdown, sec_md_cached, rp, sel_opts):
+                verdict = None  # on a page without a text layer, a jury of other readers decides instead
+                if config.select_options.get("jury"):
+                    from docparse.fixes import jury
+
+                    verdict, jury_wait = jury.consult(
+                        ch_read.markdown, sec_md_cached, rp, call.inputs[0], config.select_options, client, meta
+                    )
+                    if jury_wait:
+                        pending += jury_wait
+                        continue
+                if verdict or (verdict is None and prefer_alternative(ch_read.markdown, sec_md_cached, rp, sel_opts)):
                     ch_ok = False
                     selected_alt = True
         if use_chandra and ch_ok and ch_read is not None and use_form_route and read is not None:

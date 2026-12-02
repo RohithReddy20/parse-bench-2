@@ -17,6 +17,7 @@ from __future__ import annotations
 import html
 import re
 from collections import Counter
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from docparse.fixes.align_text import TOKEN, key
@@ -312,15 +313,21 @@ def page_similarity(a: str, b: str) -> float:
     return words if tables is None else 0.5 * (words + tables)
 
 
-def jury_choice(primary_md: str, alt_md: str, jurors: list[str], margin: float = 0.0) -> bool | None:
+def jury_choice(
+    primary_md: str,
+    alt_md: str,
+    jurors: list[str],
+    margin: float = 0.0,
+    similarity: Callable[[str, str], float] = reading_similarity,
+) -> bool | None:
     """Which of the two readings the other readers' readings resemble more: True for the alternative, False for
     the primary, None when there is no juror or the difference is within `margin`. The reading that stands apart
     from independent readers of the same page is the one more likely to have dropped, invented or misread text."""
     jurors = [j for j in jurors if j.strip()]
     if not jurors or not alt_md.strip() or not primary_md.strip():
         return None
-    a = sum(reading_similarity(primary_md, j) for j in jurors) / len(jurors)
-    b = sum(reading_similarity(alt_md, j) for j in jurors) / len(jurors)
+    a = sum(similarity(primary_md, j) for j in jurors) / len(jurors)
+    b = sum(similarity(alt_md, j) for j in jurors) / len(jurors)
     if b > a + margin:
         return True
     if a > b + margin:
