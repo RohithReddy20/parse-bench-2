@@ -27,9 +27,23 @@ WHITE = 246  # a fill whose every channel is at least this is background, not a 
 _TICK = re.compile(r"[(]?[−–\-+]?[$€£¥]?\d{1,3}(?:[,   ]\d{3})*(?:\.\d+)?%?[)]?|[−–\-+]?[$€£¥]?\d+(?:\.\d+)?%?")
 
 
-def tick_value(text: str) -> float | None:
+# with `wide`: also a leading-dot decimal (".2", "-.4") and a magnitude suffix ("$100B", "50k", "1.5 tn"), the
+# number taken as printed (an axis of "$100B ... $600B" is read in billions, as its table writes it)
+_TICK_WIDE = re.compile(
+    r"[(]?([−–\-+]?)[$€£¥]?(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?|\.\d+)(?:%|\s?(?:bn|tn|mn|[kKMBT]))?[)]?"
+)
+
+
+def tick_value(text: str, wide: bool = False) -> float | None:
     """The number a tick label prints ("−20%", "1,000", "$5", "0.25"); None for anything else."""
     t = text.strip()
+    if wide and not _TICK.fullmatch(t):
+        m = _TICK_WIDE.fullmatch(t)
+        if m is None:
+            return None
+        v = float(m.group(2).replace(",", ""))
+        neg = bool(m.group(1)) and m.group(1) != "+" or (t.startswith("(") and t.endswith(")"))
+        return -v if neg else v
     if t[:1] in "'’" and t[1:].isdigit() and len(t) == 3:
         t = t[1:]  # '07: a year label
     if not _TICK.fullmatch(t):
@@ -290,9 +304,11 @@ def find_axes(
     signs: bool = True,
     upright: bool = True,
     lost: bool = False,
+    wide: bool = False,
 ) -> list[Axis]:
-    """Value axes printed as numeric tick labels (words with x0, y0, x1, y1, cx, cy and text, in points)."""
-    nums = [(w, v) for w in words if (v := tick_value(w.text)) is not None]
+    """Value axes printed as numeric tick labels (words with x0, y0, x1, y1, cx, cy and text, in points);
+    `wide`: labels such as ".2" and "$100B" too (`tick_value`)."""
+    nums = [(w, v) for w in words if (v := tick_value(w.text, wide)) is not None]
     axes: list[tuple[frozenset[int], Axis]] = []
     seen: set[frozenset[int]] = set()
     keys = {

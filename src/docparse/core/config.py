@@ -92,6 +92,9 @@ CHART_OPTIONS = frozenset(
         "pitch",  # round two: bars at a regular pitch with categories missing between them
         "elim",  # round two: the last unbound series of a plot takes its last unused drawn series
         "panel_override",  # round two: ... and a binding to another panel than the titled one moves to it
+        "densify",  # every yearly vertex of a drawn line in the year table that samples it (fixes/charts_dense.py)
+        "dense_tol",  # how far from one year apart a line's vertices may be (default 0.15 of a year)
+        "wide_ticks",  # densify's axes also read ".2" and "$100B" tick labels (charts_geometry.tick_value)
     }
 )
 # Tier-2 reads with Qwen3.5/3.8 (pipeline.py, models/adapters/qwen_tier2.py); `model` is a `TIER2_MODELS` alias
