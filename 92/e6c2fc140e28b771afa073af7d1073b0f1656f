@@ -1,0 +1,40 @@
+configs/open90_charts.yaml
+  s_6c6651219fc4b5::t_01c217cde69e77 1-7,9-152
+  s_6c6651219fc4b5::t_b20623e7a76f68 8
+tests/fixes/test_charts_dense.py
+  s_6c6651219fc4b5::t_955ed7fa18adc3 101-122
+  s_6c6651219fc4b5::t_e664cb7157026e 1-2,19-21,54,63-66,68-75
+  s_6c6651219fc4b5::t_e441d97493c899 3-18,22-53,55-62,67,76-100
+src/docparse/fixes/charts_geometry.py
+  s_6c6651219fc4b5::t_be184874e446ab 30-37,40-46,307,309-311
+src/docparse/fixes/charts_dense.py
+  s_6c6651219fc4b5::t_0667514290ef44 57,76-77,79
+  s_6c6651219fc4b5::t_cfc72b638c46d3 1-22,25-32,34-56,58-66,78,80-134,139-153,157,159-165,168-174,179-183,187-188,194,196-197,201,203,206-212,214-218,220-232
+  s_6c6651219fc4b5::t_17c0b475fe0d65 67-75
+  s_6c6651219fc4b5::t_408225887ebdb5 23-24,199-200
+  s_6c6651219fc4b5::t_570de3f5c626a4 175-178,184-186
+  s_6c6651219fc4b5::t_b67ee8f266a72f 166-167
+  s_6c6651219fc4b5::t_de2b0fc32387d0 189-191
+  s_6c6651219fc4b5::t_857d45eef05ba3 33,135-138,154-156,158,192-193,195,198,202,204-205,213,219
+src/docparse/core/config.py
+  s_6c6651219fc4b5::t_408225887ebdb5 93-95
+src/docparse/pipeline.py
+  s_6c6651219fc4b5::t_408225887ebdb5 123-130,132-134,137-139,1103,1199
+  s_6c6651219fc4b5::t_03eaa3185d710e 131,135-136
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "92e6c2fc140e28b771afa073af7d1073b0f1656f",
+  "prompts": {},
+  "sessions": {
+    "s_6c6651219fc4b5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b2314a88-ae98-4189-bbf0-80125410311a",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Rohith <rohithreddyrohi18@gmail.com>"
+    }
+  }
+}
