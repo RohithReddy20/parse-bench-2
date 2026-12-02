@@ -870,6 +870,7 @@ def parse(pdf_bytes: bytes, config: Config, client: ModelClient) -> ParseResult:
         # where the two readings were compared and their tables disagree, a visual arbiter looks at the page
         # (`select_options.arbiter`, fixes/arbiter.py); pages the Tier-2 form step rewrites are left to it
         arb_opts = config.select_options.get("arbiter")
+        arb_used: list[ModelResult] = []  # the arbiter's calls are part of the page's cost whichever reading wins
         if (
             arb_opts
             and sec_md_cached is not None
@@ -889,6 +890,7 @@ def parse(pdf_bytes: bytes, config: Config, client: ModelClient) -> ParseResult:
                 if arb.pending:
                     pending += arb.pending
                     continue
+                arb_used = arb.used
                 if arb.choice is not None:
                     ch_ok, selected_alt = arb.choice == 0, arb.choice == 1
         if use_chandra and ch_ok and ch_read is not None and use_form_route and read is not None:
@@ -931,7 +933,7 @@ def parse(pdf_bytes: bytes, config: Config, client: ModelClient) -> ParseResult:
 
             assert chandra_res is not None
             markdown = ch_read.markdown
-            used: list[ModelResult] = [chandra_res]  # the calls whose answers the page shows
+            used: list[ModelResult] = [chandra_res, *arb_used]  # the calls whose answers the page shows
             ocria_tables: list[str] = []
             ch_has_chart = vlm_specialists.has_chart_figure(ch_read.raw_answer)
             if config.reader == "chandra_hybrid" and read is not None and ch_has_chart:
@@ -1246,7 +1248,7 @@ def parse(pdf_bytes: bytes, config: Config, client: ModelClient) -> ParseResult:
                         region.selected = region.candidates[0].id
                     page.findings.append(Finding(check="charts.vector", evidence=f"{type(exc).__name__}: {exc}"))
             _densify_charts(page, rp, pdf_bytes, index, config.chart_options)
-            billed = [result, *t_used, *f_used]
+            billed = [result, *t_used, *f_used, *arb_used]
             page.cost = CostRecord(
                 calls=len(billed),
                 gpu_seconds=sum(r.gpu_seconds or 0.0 for r in billed),
