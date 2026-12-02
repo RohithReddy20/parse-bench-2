@@ -18,6 +18,11 @@ stand-in readings are the leaderboard's, not the pipeline's own calls.
   general table similarities each change sign with the margin (section 3.3).
 - **GPU manifest, ParseBench only (section 4):** 326 juror calls (163 pages, each read by both jurors), about 15
   minutes on one RTX PRO 6000, next to the 602 Qwen3.8 calls of wave 1 (600 `qwen/form-kv-v3`, 2 `qwen/chart-v2b`).
+- **The visual arbiters are merged and wired (section 5).** `open90-arbiters` (`c0396d7`) is merged, both arbiters
+  are in the pipeline behind options that are off in `open90_v6.yaml`, and `configs/open90_v6_full.yaml` turns on
+  the jury and both arbiters. **One combined ParseBench-only run is 2,444 calls:** 2,118 Qwen3.8 (602 form
+  rewrites, 2 chart reads, 940 table-arbiter, 574 chart-arbiter) and 326 juror calls; about 3 hours and $6 on one
+  RTX PRO 6000.
 - **A score of 90 does not come from this.** The jury is worth about +0.1 overall.
 
 ## 1. The merge
@@ -28,8 +33,9 @@ stand-in readings are the leaderboard's, not the pipeline's own calls.
 
 `configs/open90_v6.yaml` is `configs/mixed_v5.yaml` plus `table_options.stacked: true`,
 `chart_options.densify: true` and `chart_options.wide_ticks: true`. Its table options equal
-`open90_tables.yaml`'s and its chart options equal `open90_charts.yaml`'s. The jury is not on in it;
-`configs/open90_v6_jury.yaml` adds it.
+`open90_tables.yaml`'s and its chart options equal `open90_charts.yaml`'s. The jury and the arbiters are not on
+in it; `configs/open90_v6_jury.yaml` adds the jury and `configs/open90_v6_full.yaml` the jury and both arbiters
+(section 5).
 
 ## 2. The scan jury
 
@@ -97,9 +103,8 @@ The reading whose mean similarity to the jurors is higher wins.
   juror to LightOnOCR-3-4B does not help under this rule.
 - **Why it is noisy.** The two readings of a page usually differ in a few words, so the similarity differences
   are small: for LightOnOCR-3-4B they are under 0.02 on 34 of the 54 in-scope pages. The mean then follows
-  whichever juror shares a
-  misreading with one of the two. A margin does not help: with LightOnOCR-3-4B alone and a margin of 0.02 the
-  result is -0.25 (5 up, 2 down), because the two largest losses have large margins.
+  whichever juror shares a misreading with one of the two. A margin does not help: with LightOnOCR-3-4B alone
+  and a margin of 0.02 the result is -0.25 (5 up, 2 down), because the two largest losses have large margins.
 
 ### 3.2 Text: unanimous vote (the rule kept)
 
@@ -228,7 +233,66 @@ serving).
 LightOnOCR-3-4B a copy capped at 5M pixels. From the Mac that is a 15-minute upload; rebuilding the blobs on the
 VM from the PDFs (`cloudrift-gpu-workflow`, pixel-hash alias) avoids it.
 
-## 5. Reproduce
+## 5. The visual arbiters and the combined manifest
+
+**Merge.** `open90-arbiters` (`c0396d7`: `fixes/arbiter.py`, `adapters/qwen_arbiter.py`, 42 tests, the design
+note `2026-12-02-visual-arbiters-design.md`) merged without conflicts (`d268a6b`).
+
+**Wiring** (`20c5e94`), as in section 6 of the design note:
+
+- **Tables:** `select_options.arbiter`. After the text-layer choice and the jury, a page whose two readings
+  disagree on a table's structure goes to `arbitrate_tables`; form-step pages are skipped; a page waiting for its
+  arbiter calls is planned no further.
+- **Charts:** `tier2_chart_options.arbiter` (`"arbiter"` added to `TIER2_CHART_OPTIONS`). A chart slot whose reads
+  disagree on structure goes to `arbitrate_charts` in place of `fuse_reads`.
+- **Configs:** both options are absent from `open90_v6.yaml` and `open90_v6_jury.yaml`.
+  `configs/open90_v6_full.yaml` is `open90_v6.yaml` plus the jury (`[lighton3_4b, dots_mocr]`, `jury_min: 2`),
+  `select_options.arbiter: {model: q38, min_share: 0.25, min_cells: 3}` and
+  `tier2_chart_options.arbiter: {model: q38}`.
+- **Nothing changes with the options off.** Replays of `open90_v6.yaml` after the wiring are byte-identical to
+  the ones before it on the 181 dev scanned cases and the 106 dev jury cases, and the 465 dev chart pages are
+  byte-identical to the charts branch's `o90-ch-dense` (88.51). `uv run pytest -q` 725 passed;
+  `uv run ruff check src tests` clean.
+
+**The combined manifest** is the plan of `open90_v6_full.yaml` over all 4,317 cases (`v6-plan-full-md` for the
+3,782 non-layout cases, `v6-plan-full-lay` for layout with the Tier-2 reads off) joined with wave 1. It is
+written, one manifest per model, to `runs/fable90/v6-gpu-manifest/manifest_<model>`.
+
+| model | request | calls | pages |
+|---|---|---:|---:|
+| `Qwen/Qwen3.8-27B-FP8` | `qwen/form-kv-v3` | 602 | 600 |
+| `Qwen/Qwen3.8-27B-FP8` | `qwen/chart-v2b` | 2 | 2 |
+| `Qwen/Qwen3.8-27B-FP8` | `qwen/arbiter-table-v1` | 940 | 470 |
+| `Qwen/Qwen3.8-27B-FP8` | `qwen/arbiter-chart-v1` | 574 | 212 |
+| `lightonai/LightOnOCR-3-4B` | `lightonocr-3/grounding` | 163 | 163 |
+| `dots-studio/dots.mocr` | `dots.mocr/layout-all-en-v1.5` | 163 | 163 |
+| | **total** | **2,444** | |
+
+- **Qwen3.8: 2,118 calls on one server; jurors: 326.** Input blobs: 1,100 MB, 298 MB and 363 MB.
+- **Arbiters: 1,514 calls**, against the design note's estimate of 1,546. Every table page is asked twice (A/B
+  and B/A): 402 pages of non-layout cases and 75 of layout cases, 7 of which are the same page with the same
+  request and are counted once. A chart page is asked 2 to 15 times (138 of the 212 twice).
+- **Form rewrites: 602 calls for 600 pages.** The two unstable requests of section 4 came out in their other
+  variant in this plan; the manifest holds both variants of both pages, so either replay hits the cache.
+- **Fill-in after the run** is a handful of calls: 5 form rewrites sit on pages that wait for jurors (4) or the
+  table arbiter (1) and start from another draft if the choice goes to OCRia-1's reading, and the 2 chart pages
+  still waiting for a read get their arbiter calls only after it. Re-plan once after the run.
+
+**Time and cost** (same prices as section 4).
+
+| work | output tokens | GPU time | basis |
+|---|---:|---|---|
+| form rewrites and chart reads, 604 calls | about 2.2M | about 66 GPU-minutes | section 4 |
+| arbiters, 1,514 calls | about 4.5M | about 87 GPU-minutes | design note: 3,000 tokens per call, 873 tokens/s per GPU |
+| jurors, 326 calls | about 0.5M | about 15 minutes with downloads | section 4 |
+
+- **One GPU:** about 190 minutes with setup, **about $6.10**.
+- **Two GPUs:** Qwen3.8 on both, the jurors first on one: about 105 minutes with setup, **about $6.80**.
+
+**After the run.** Replay dev with `open90_v6.yaml`, `open90_v6_jury.yaml` and `open90_v6_full.yaml` and keep the
+jury and each arbiter only if dev gains; check comes after that choice is made.
+
+## 6. Reproduce
 
 ```bash
 S=<a scratch folder>; RUNS=~/.cache/docparse-v2/runs/fable90
@@ -245,9 +309,14 @@ uv run python -m evalkit.fold_eval score $BASE --set select_options.jury_standin
   --set 'select_options.jury=[lighton3_4b,dots_mocr]' --set select_options.jury_tables=true \
   --set select_options.jury_margin=0.02 --name v6u-LD-T-m2
 # the mean-vote rows of 3.1 are replays of commit 78a8bbc (runs v6j-*)
-# the GPU manifests
-MD=text,headings,strikeout,underline,tables,complex_table_headers,financial_tables,insurance_filing_tables,dense_tables,charts,forms,fillable_forms
+# the GPU manifests of section 4
 uv run python -m evalkit.fold_eval plan --config configs/open90_v6.yaml --fold all --name v6-plan-all
 uv run python -m evalkit.fold_eval plan --config configs/open90_v6_jury.yaml --fold all --name v6-plan-jury
-uv run pytest -q tests/fixes/test_jury.py
+# the combined manifest of section 5: non-layout cases, then layout with the Tier-2 reads off
+MD=text,headings,strikeout,underline,tables,complex_table_headers,financial_tables,insurance_filing_tables,dense_tables,charts,forms,fillable_forms
+uv run python -m evalkit.fold_eval plan --config configs/open90_v6_full.yaml --fold all --subsets $MD \
+  --name v6-plan-full-md
+uv run python -m evalkit.fold_eval plan --config configs/open90_v6_full.yaml --fold all --subsets layout \
+  --set tier2_charts=false --set tier2_forms=false --name v6-plan-full-lay
+uv run pytest -q tests/fixes/test_jury.py tests/fixes/test_arbiter.py
 ```
