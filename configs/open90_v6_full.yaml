@@ -1,5 +1,7 @@
-# open90_v6_full (2026-12-02): open90_v6 plus the three additions that need GPU calls. NOT SCORED YET: none of
-#   their calls has been run. This is the config to plan the combined ParseBench-only GPU run with.
+# open90_v6_full (2026-12-02): open90_v6 plus the three additions that need GPU calls. Scored on dev only: overall
+#   +0.17 over open90_v6 (95% interval +0.03 to +0.33), while each addition by itself is inside its interval
+#   (jury +0.05, table arbiter +0.07, chart arbiter +0.05). Not scored on check: 158 table-arbiter calls of
+#   check-only pages were not run (docs/results/2026-12-02-open90-v6-colab-results.md).
 # - select_options.jury: the scan jury of configs/open90_v6_jury.yaml. On a page without a usable text layer and
 #   without a table, OCRia-1's reading replaces Chandra's only when both LightOnOCR-3-4B and dots.mocr resemble it
 #   more (fixes/jury.py; docs/results/2026-12-02-open90-v6-merge-and-jury.md).
@@ -9,7 +11,7 @@
 # - tier2_chart_options.arbiter: where a chart's three reads disagree in table structure, Qwen3.8-27B looks at the
 #   chart and the candidates in every rotation; a unanimous pick becomes the read the vote is taken around
 #   (docs/results/2026-12-02-visual-arbiters-design.md).
-# Each of the three is kept only if dev gains once its calls are in; check and the outside benchmarks come after.
+# open90_v6.yaml, without the three, is the scored config.
 # Everything else is open90_v6 (mixed_v5 + table_options.stacked + chart_options.densify/wide_ticks).
 # Everything below is mixed_v5:
 #

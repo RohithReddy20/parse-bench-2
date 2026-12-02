@@ -5,8 +5,10 @@
 #   row for every year the PDF's polylines draw a vertex for; those axes also read tick labels such as ".2" and
 #   "$100B" (docs/results/2026-12-02-open90-charts-and-plan.md).
 # The scan jury (select_options.jury, fixes/jury.py) and the visual arbiters (select_options.arbiter,
-#   tier2_chart_options.arbiter, fixes/arbiter.py) are off here: they are on in configs/open90_v6_full.yaml until
-#   their calls have been run (docs/results/2026-12-02-open90-v6-merge-and-jury.md).
+#   tier2_chart_options.arbiter, fixes/arbiter.py) are off here. Their calls were run on 2026-12-02 and none of the
+#   three was a clear gain on dev by itself (overall +0.05, +0.07 and +0.05, each interval including zero), so this
+#   file is the scored config (docs/results/2026-12-02-open90-v6-colab-results.md). They stay available in
+#   configs/open90_v6_jury.yaml and configs/open90_v6_full.yaml.
 # Everything below is mixed_v5:
 #
 # 2026-11-30: the benchmark-fit rules were removed from the code (README, "Removed after the audit"); this file

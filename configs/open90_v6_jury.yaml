@@ -1,4 +1,6 @@
-# open90_v6_jury (2026-12-02): open90_v6 plus the scan jury. NOT SCORED YET: its juror calls have not been run.
+# open90_v6_jury (2026-12-02): open90_v6 plus the scan jury. Scored on dev with its juror calls run: text +0.50
+#   (22 cases up, 6 down), formatting -0.18 (9 up, 16 down), overall +0.05 with a 95% interval of -0.02 to +0.13.
+#   Not a clear gain, so the jury is not in the scored config (docs/results/2026-12-02-open90-v6-colab-results.md).
 # - select_options.jury: on a page without a text layer whose two readings (Chandra-OCR-2, OCRia-1) differ in their
 #   words and hold no table, LightOnOCR-3-4B and dots.mocr read the page too. OCRia-1's reading replaces Chandra's
 #   only when both jurors' readings resemble it more (fixes/jury.py; similarity = F1 of words, of tokens with a
