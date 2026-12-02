@@ -44,6 +44,8 @@ TABLE_OPTIONS = frozenset(
         "last_column",
         "merge_apart",
         "merge_strict",
+        # round four (wrapped header cells)
+        "stacked",
     }
 )  # fixes/tables.py
 FORM_OPTIONS = frozenset(

@@ -47,6 +47,13 @@ Round three (the Chandra readings: cells and columns the page does not print):
 
 Words taken from the text layer into a table (head_fill, last_column) must show ink on the page image.
 
+Round four (a header the page prints over several lines):
+
+    stacked  a header row whose cells no single text line holds is looked for again as wrapped cells: each
+             cell as runs of words on consecutive lines, one under the other ("Q2" over "2024", "Change" over
+             "H1 25 vs" over "H1 24"), the cells left to right. The row is then placed like any row found on a
+             line, so `regrid` can put a header written one column short over its columns.
+
 A table the options do not change is written back byte for byte, and a page without a text layer is untouched by
 every option but `leaf` and `dedupe`.
 The corrected table is a new candidate of its region (reader "fix.tables.pdf"); OCRia-1's reading stays in the IR.
@@ -76,6 +83,7 @@ from docparse.pdf.render import RenderedPage
 
 READER = "fix.tables.pdf"
 HEADER_LOOKUP = 8  # lines above a table's first matched row searched for header cells
+MAX_STACK_RUN = 8  # most words of one line in a wrapped cell
 EXTENT_SLACK = 6.0  # points beyond a table's outer columns where a completed row's words may still sit
 
 
@@ -114,6 +122,8 @@ def fix_tables(page: Page, rendered: RenderedPage, options: dict) -> None:
             healthy = False
             if lines:
                 al = align_table(table, lines, used)
+                if options.get("stacked"):
+                    stack_headers(table, al, lines, used)
                 for ws in al.words.values():
                     used.update(w.index for w in ws)
                 healthy = bool(al.cells) and al.found >= health
@@ -192,6 +202,129 @@ def fix_tables(page: Page, rendered: RenderedPage, options: dict) -> None:
             )
             region.candidates.append(cand)
             region.selected = cand.id
+
+
+STACK_LINES = 4  # most text lines one wrapped cell covers
+STACK_SKIP = 1  # lines of other columns that may lie between two lines of a wrapped cell
+STACK_SLACK = 1.0  # points by which the words of two neighbouring cells may overlap
+STACK_GAP = 1.0  # most space between two lines of a wrapped cell, in line heights
+
+
+def _stacks(key: str, lines: list[list[TWord]], lo: int, hi: int, used: set[int]) -> list[list[TWord]]:
+    """Every way to read `key` in lines lo..hi-1 as a wrapped cell: a run of unused words on one line, then runs on
+    the lines below it (at most STACK_LINES lines in all), each run under the one before: their x-ranges overlap
+    and no more than STACK_GAP line heights lie between them."""
+    out: list[list[TWord]] = []
+
+    def runs(li: int, rest: str):
+        line = lines[li]
+        for i in range(len(line)):
+            joined = ""
+            for j in range(i, min(len(line), i + MAX_STACK_RUN)):
+                if line[j].index in used:
+                    break
+                joined += line[j].key
+                if not rest.startswith(joined):
+                    break
+                yield line[i : j + 1], rest[len(joined) :]
+
+    def grow(words: list[TWord], li: int, rest: str, depth: int) -> None:
+        if not rest:
+            out.append(words)
+            return
+        if depth >= STACK_LINES:
+            return
+        x0, x1 = min(w.x0 for w in words), max(w.x1 for w in words)
+        bottom, height = max(w.y1 for w in words), max(w.y1 - w.y0 for w in words)
+        for nxt in range(li + 1, min(hi, li + 2 + STACK_SKIP)):
+            for run, left in runs(nxt, rest):
+                under = min(x1, run[-1].x1) - max(x0, run[0].x0) > 0
+                if under and min(w.y0 for w in run) - bottom <= STACK_GAP * height:
+                    grow(words + run, nxt, left, depth + 1)
+
+    for li in range(max(0, lo), max(0, hi)):
+        for run, left in runs(li, key):
+            grow(list(run), li, left, 1)
+    return out
+
+
+def _chains(
+    order: list[int], cell: list[int], spans: list[tuple[float, float]], ys: list[tuple[float, float]]
+) -> tuple[dict[int, int], dict[int, int]]:
+    """Per candidate k, the longest left-to-right chain of cells that ends at k and the longest that starts at k.
+    Candidate b follows candidate a when it is a later cell of the row, stands right of a and at the same height
+    on the page (their y-ranges overlap)."""
+
+    def follows(a: int, b: int) -> bool:
+        return (
+            cell[a] < cell[b]
+            and spans[a][1] <= spans[b][0] + STACK_SLACK
+            and min(ys[a][1], ys[b][1]) > max(ys[a][0], ys[b][0])
+        )
+
+    up = {k: 1 for k in order}
+    down = {k: 1 for k in order}
+    for a in order:
+        for b in order:
+            if follows(b, a):
+                up[a] = max(up[a], up[b] + 1)
+    for a in reversed(order):
+        for b in order:
+            if follows(a, b):
+                down[a] = max(down[a], down[b] + 1)
+    return up, down
+
+
+def stack_headers(table: HTable, al: Alignment, lines: list[list[TWord]], used: set[int]) -> bool:
+    """Header rows whose cells the page prints over several lines, found again (see `_stacks`). A header row is
+    taken when its line does not hold all of its text cells; its cells are then looked for, as wrapped cells, in
+    the lines between the rows found around it (the HEADER_LOOKUP lines above the body for the top rows). The
+    cells must stand left to right like the row writes them, at one height on the page; the row is placed only
+    when that finds at least two cells, at least half of the row's and more than its line held, and each placed
+    cell has one position. True when a row was placed."""
+    head = _header_rows(table)
+    body = [li for r, li in al.row_line.items() if r >= head]
+    if not head or not body:
+        return False
+    line_of = {w.index: li for li, line in enumerate(lines) for w in line}
+    changed = False
+    for r in range(head):
+        cells = [c for c in table.rows[r].cells if fold(c.text)]
+        held = [c for c in cells if id(c) in al.words]
+        if len(cells) < 2 or len(held) == len(cells):
+            continue
+        above = [li for k, li in al.row_line.items() if k < r]
+        below = [li for k, li in al.row_line.items() if k > r]
+        hi = min(below) if below else min(body)
+        lo = max(above) + 1 if above else hi - HEADER_LOOKUP
+        mine = {w.index for c in held for w in al.words[id(c)]}
+        free = used | {w.index for k, ws in al.words.items() for w in ws} - mine
+        cands = [(i, ws) for i, c in enumerate(cells) for ws in _stacks(fold(c.text), lines, lo, hi, free)]
+        if not cands:
+            continue
+        spans = [(min(w.x0 for w in ws), max(w.x1 for w in ws)) for _, ws in cands]
+        ys = [(min(w.y0 for w in ws), max(w.y1 for w in ws)) for _, ws in cands]
+        order = sorted(range(len(cands)), key=lambda k: (cands[k][0], spans[k][0]))
+        up, down = _chains(order, [i for i, _ in cands], spans, ys)
+        best = max(up[k] + down[k] - 1 for k in order)
+        if best < 2 or 2 * best < len(cells) or best <= len(held):
+            continue
+        chosen: dict[int, list[int]] = {}
+        for k in order:
+            if up[k] + down[k] - 1 == best:
+                chosen.setdefault(cands[k][0], []).append(k)
+        placed = {
+            i: ks[0] for i, ks in chosen.items() if len({(round(spans[k][0]), round(spans[k][1])) for k in ks}) == 1
+        }
+        if len(placed) < best:
+            continue  # a cell with two positions: the page does not say where the row stands
+        for c in held:
+            del al.words[id(c)]
+        for i, k in placed.items():
+            al.words[id(cells[i])] = sorted(cands[k][1], key=lambda w: w.x0)
+        al.row_line[r] = max(line_of[w.index] for k in placed.values() for w in cands[k][1])
+        changed = True
+    return changed
 
 
 Bands = dict[int, list[tuple[float, float]]]  # grid column -> x-spans of the words of its cells
