@@ -1,0 +1,46 @@
+src/docparse/fixes/tables.py
+  s_673051b5b0d27d::t_5c20e5841b56f4 210,215-216,238,241-242,306
+  s_673051b5b0d27d::t_37a79b740d67eb 52,280-284,294
+  s_673051b5b0d27d::t_fee18c3aa1f3c5 50-51,53-56,86,125-126,207-209,211-214,217-237,239-240,243-250,278-279,285-293,295-305,307,309-315,319-327
+  s_673051b5b0d27d::t_ca447e66620026 251-277,308,316-318
+  s_673051b5b0d27d::t_03e6b08a8abadc 328-329
+src/docparse/core/config.py
+  s_673051b5b0d27d::t_3d0a738c0a5b12 47
+  s_673051b5b0d27d::t_fee18c3aa1f3c5 48
+docs/results/2026-12-02-open90-tables.md
+  s_673051b5b0d27d::t_634887eb2fe7e0 1-11,14-54,56-160,186-205,207-208,211-215
+  s_673051b5b0d27d::t_7e0ad8875120ab 12-13,161-185
+  s_673051b5b0d27d::t_134c713f10547d 55,206,209-210
+  s_673051b5b0d27d::t_2f3174ddb3c10e 216
+tests/fixes/test_tables_round4.py
+  s_673051b5b0d27d::t_7d0bcbc9ce979e 51
+  s_673051b5b0d27d::t_32b73680f63dd1 2-50,52-63,70-74
+  s_673051b5b0d27d::t_3d0a738c0a5b12 1
+  s_673051b5b0d27d::t_b47dbb0578f48e 64-69
+configs/open90_tables.yaml
+  s_3c3b312f715b28::t_6aa59743dc7321 1-148
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "56cbc256c697248741e85de40c6251e6e1f32249",
+  "prompts": {},
+  "sessions": {
+    "s_3c3b312f715b28": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c77f026e-2a83-4be1-9338-01ecb48dd919",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Rohith <rohithreddyrohi18@gmail.com>"
+    },
+    "s_673051b5b0d27d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d84455b7-7e6c-4a91-9b92-00d424005fb0",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Rohith <rohithreddyrohi18@gmail.com>"
+    }
+  }
+}
