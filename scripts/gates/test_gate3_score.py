@@ -1,10 +1,11 @@
 """Tests for the Gate 3 scorer's page assembly and tables, and for the combined Gate 2 + 3 runner and launcher.
-No scoring harness, no model and no Colab call is made here."""
+No scoring harness, no model, no Colab call and no CloudRift call is made here."""
 
 from __future__ import annotations
 
 import json
 import sys
+import types
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -152,13 +153,15 @@ def test_boot_files_for_both_backends(tmp_path, monkeypatch):
             assert f'"{name}"' in text
     assert "google.colab" not in text  # the CloudRift boot file does not call Colab
     cmds = launcher.cloudrift_commands(boot, tmp_path / "boot.sh", ["gate2", "gate3"])
-    assert cmds[-1].startswith("rift instance terminate") and sum("results.tar.gz" in c for c in cmds) == 2
+    assert cmds[-2].startswith("rift instance terminate") and sum("results.tar.gz" in c for c in cmds) == 2
+    assert cmds[-1].startswith("tar -xzf")  # unpacking comes after the terminate
 
 
 def test_launch_locks(monkeypatch, capsys, tmp_path):
     monkeypatch.setattr(launcher, "OUT", tmp_path)
     monkeypatch.setattr(launcher, "usage", lambda: (_ for _ in ()).throw(AssertionError("Colab was contacted")))
     monkeypatch.setattr(launcher.subprocess, "Popen", lambda *a, **k: (_ for _ in ()).throw(AssertionError("ran")))
+    monkeypatch.setattr(launcher.subprocess, "run", lambda *a, **k: (_ for _ in ()).throw(AssertionError("ran")))
     assert launcher.main(["--gates", "gate2"]) == 0
     assert "Dry run. Nothing was created on Colab." in capsys.readouterr().out
     assert launcher.main(["--gates", "gate2", "--launch"]) == 2
@@ -166,9 +169,294 @@ def test_launch_locks(monkeypatch, capsys, tmp_path):
     assert launcher.main(["--gates", "gate2", "--backend", "cloudrift"]) == 0
     out = capsys.readouterr().out
     assert "Nothing was rented" in out and "rift instance terminate" in out
-    assert (tmp_path / "gate23_cloudrift_boot.sh").read_text().startswith("#!/usr/bin/env bash")
-    # even with both flags the cloudrift backend refuses
-    assert launcher.main(["--gates", "gate2", "--backend", "cloudrift", "--launch", "--audit-ok"]) == 2
-    assert "Rohith's explicit OK" in capsys.readouterr().out
+    script = (tmp_path / "gate23_cloudrift_boot.sh").read_text()
+    assert script.startswith("#!/usr/bin/env bash") and "nvidia-driver-595-open" in script
+    assert "GATE23-BOOT-END" in script and "GATE23-BOOT-FAILED" in script
+    # without the director's flag the cloudrift backend refuses too, before any rift call
+    assert launcher.main(["--gates", "gate2", "--backend", "cloudrift", "--launch"]) == 2
+    assert "Refusing to launch" in capsys.readouterr().out
+    called = []
+    monkeypatch.setattr(launcher, "cloudrift_launch", lambda *a: called.append(a) or 7)
+    assert launcher.main(["--gates", "gate2", "--backend", "cloudrift", "--launch", "--audit-ok"]) == 7
+    assert len(called) == 1 and called[0][3] == ["gate2"]
     manifest = json.loads(launcher.g2l.MANIFEST.read_text(encoding="utf-8"))
     assert manifest["model"]["repo"].endswith("Inkling-2-Mini")
+
+
+# --------------------------------------------------------------------------- the 96 GB card
+
+
+def test_autoscale_only_on_a_big_card():
+    base = ["--max-model-len", "65536", "--max-num-seqs", "48", "--gpu-memory-utilization", "0.92"]
+
+    def fakes():
+        g2 = types.SimpleNamespace(MAX_NUM_SEQS=48, EPISODES_IN_FLIGHT=24, BASE_FLAGS=base,
+                                   SERVE_FLAGS=[[*base, "--kv-cache-dtype", "fp8"], base])  # fmt: skip
+        return g2, types.SimpleNamespace(IN_FLIGHT=32)
+
+    g2, g3 = fakes()
+    for small in (["NVIDIA A100-SXM4-40GB", "40960"], ["NVIDIA L4", "23034"], ["?"], [], ["x", "n/a"]):
+        assert combined.autoscale(small, g2, g3) is None
+    assert (g2.MAX_NUM_SEQS, g2.EPISODES_IN_FLIGHT, g3.IN_FLIGHT) == (48, 24, 32) and g2.SERVE_FLAGS[1] is base
+    got = combined.autoscale(["NVIDIA RTX PRO 6000 Blackwell", "97887"], g2, g3)
+    assert got == {"gpu_mib": 97887, "max_num_seqs": 80, "gate2_in_flight": 48, "gate3_in_flight": 48}
+    assert (g2.MAX_NUM_SEQS, g2.EPISODES_IN_FLIGHT, g3.IN_FLIGHT) == (80, 48, 48)
+    for flags in (g2.BASE_FLAGS, *g2.SERVE_FLAGS):
+        assert flags[flags.index("--max-num-seqs") + 1] == "80" and "48" not in flags
+    assert g2.SERVE_FLAGS[0][-2:] == ["--kv-cache-dtype", "fp8"] and base[3] == "48"  # the input is not changed
+
+
+def test_autoscale_on_the_real_flag_lists():
+    import gate2_colab_a100 as g2
+    import gate3_colab_a100 as g3
+
+    fake2 = types.SimpleNamespace(
+        MAX_NUM_SEQS=g2.MAX_NUM_SEQS,
+        EPISODES_IN_FLIGHT=g2.EPISODES_IN_FLIGHT,
+        BASE_FLAGS=list(g2.BASE_FLAGS),
+        SERVE_FLAGS=[list(f) for f in g2.SERVE_FLAGS],
+    )
+    fake3 = types.SimpleNamespace(IN_FLIGHT=g3.IN_FLIGHT)
+    assert combined.autoscale(["NVIDIA RTX PRO 6000", "97887"], fake2, fake3)
+    assert len(fake2.SERVE_FLAGS) == len(g2.SERVE_FLAGS) == 3
+    for new, old in zip(fake2.SERVE_FLAGS, g2.SERVE_FLAGS, strict=True):
+        assert len(new) == len(old) and new[new.index("--max-num-seqs") + 1] == "80"
+        assert [x for i, x in enumerate(new) if i != new.index("--max-num-seqs") + 1] == [
+            x for i, x in enumerate(old) if i != old.index("--max-num-seqs") + 1]  # fmt: skip
+
+
+# --------------------------------------------------------------------------- CloudRift
+
+TYPES = """A new version of rift is available
+ Name                        Brand                  Manufacturer  Variants  Available  Cost/hr (cents)
+ rtx4090-8-48-250-x          RTX 4090               NVIDIA        4         3          160
+ rtxpro6000-11-50-500-1l     RTX PRO 6000 Max-Q WE  NVIDIA        8         2          1072
+ rtxpro6000-12-100-1500-nr   RTX PRO 6000 WE        NVIDIA        8         0          1032
+ rtxpro6000-7-72-750-xam     RTX PRO 6000 WE        NVIDIA        2         1          420
+ rtxpro6000-9-99-999-big     RTX PRO 6000 SE        NVIDIA        1         5          900
+"""
+UUID = "0f8fad5b-d9cb-469f-a165-70867728950e"
+
+
+def test_instance_type_table_and_the_pick():
+    rows = launcher.parse_instance_types(TYPES)
+    assert [r["name"] for r in rows][:2] == ["rtx4090-8-48-250-x", "rtxpro6000-11-50-500-1l"] and len(rows) == 5
+    assert rows[1] == {"name": "rtxpro6000-11-50-500-1l", "brand": "RTX PRO 6000 Max-Q WE NVIDIA", "variants": 8,
+                       "available": 2, "cents": 1072}  # fmt: skip
+    # the cheapest free RTX PRO 6000 per GPU: 1072 / 8 = 1.34; the 1.29 one has none free; the 4090 is not it
+    assert launcher.pick_instance_type(rows, 2.50) == {"type": "rtxpro6000-11-50-500-1l.1", "usd": 1.34,
+                                                        "available": 2}  # fmt: skip
+    assert launcher.pick_instance_type(rows, 1.00) is None  # the price cap
+    none_free = [{**r, "available": 0} for r in rows]
+    assert launcher.pick_instance_type(none_free, 2.50) is None
+    only_dear = [r for r in rows if r["name"].endswith("big")]
+    assert launcher.pick_instance_type(only_dear, 2.50) is None and launcher.pick_instance_type(only_dear, 9.0)
+    assert launcher.parse_instance_types("") == []
+
+
+def test_rent_output_ssh_address_and_active_instances():
+    assert launcher.parse_instance_id(f"Renting...\n{UUID}\nnew version of rift\n") == UUID
+    assert launcher.parse_instance_id("error: no capacity\nid 0f8fad5b in text") is None
+    assert launcher.ssh_address({"host_address": "1.2.3.4", "port_mappings": [[22, 42901], [8000, 42902]]}) == (
+        "1.2.3.4", 42901)  # fmt: skip
+    assert launcher.ssh_address({"host_address": "1.2.3.4", "port_mappings": []}) is None
+    assert launcher.ssh_address({"port_mappings": [[22, 1]]}) is None
+    listed = [
+        {"id": "a", "status": "Active"},
+        {"id": "b", "status": "Terminated"},
+        {"id": "c", "status": "Deactivating"},
+        {"id": "d", "status": "Active", "resources_released": True},
+    ]
+    assert [i["id"] for i in launcher.active_instances(listed)] == ["a", "c"]
+    opts = launcher.ssh_options(42901)
+    assert opts[:2] == ["-p", "42901"] and launcher.ssh_options(42901, scp=True)[0] == "-P"
+    assert "BatchMode=yes" in opts and "UserKnownHostsFile=/dev/null" in opts
+
+
+def test_boot_file_counts_the_runner_deadline_from_the_rent(tmp_path, monkeypatch):
+    monkeypatch.setattr(launcher, "OUT", tmp_path)
+    text = launcher.build_boot({}, "cloudrift", 60, 75, []).read_text(encoding="utf-8")
+    assert 'RUN_DEADLINE_MIN = float("60")' in text and "GATE23_RUN_UNTIL_UNIX" in text
+    assert "VM_DEADLINE_MIN = 75.0" in text
+
+
+class FakeRift:
+    """`rift` as the launcher sees it: one instance appears on rent and goes after `ends_after` terminate calls."""
+
+    def __init__(self, rent_out: str = UUID + "\n", ends_after: int = 2, list_fails: int = 0):
+        self.rent_out, self.ends_after, self.list_fails = rent_out, ends_after, list_fails
+        self.calls: list[tuple] = []
+        self.instances: list[dict] = []
+        self.terminates = 0
+
+    def rift(self, *args, timeout=120):
+        self.calls.append(args)
+        out = ""
+        if args[:2] == ("instance-type", "list"):
+            out = TYPES
+        elif args[:2] == ("instance", "rent"):
+            self.instances = [{"id": UUID, "instance_name": args[args.index("--name") + 1], "status": "Active"}]
+            out = self.rent_out
+        elif args[:2] == ("instance", "inspect"):
+            out = json.dumps({"id": UUID, "host_address": "1.2.3.4", "port_mappings": [[22, 42901]]})
+        elif args[:2] == ("instance", "terminate"):
+            self.terminates += 1
+            if self.terminates >= self.ends_after:
+                self.instances = []
+        return launcher.subprocess.CompletedProcess(args, 0, out, "")
+
+    def listing(self):
+        if self.list_fails:
+            self.list_fails -= 1
+            return None
+        return list(self.instances)
+
+
+def rig(monkeypatch, tmp_path, fake, follow):
+    home = tmp_path / "home"
+    (home / ".ssh").mkdir(parents=True, exist_ok=True)
+    (home / ".ssh" / "id_ed25519").write_text("key")
+    monkeypatch.setattr(launcher.Path, "home", classmethod(lambda cls: home))
+    monkeypatch.setattr(launcher, "OUT", tmp_path / "out")
+    monkeypatch.setattr(launcher, "GATE_OUT", {"gate2": tmp_path / "g2", "gate3": tmp_path / "g3"})
+    monkeypatch.setattr(launcher.shutil, "which", lambda name: None if name == "caffeinate" else f"/bin/{name}")
+    monkeypatch.setattr(launcher, "rift", fake.rift)
+    monkeypatch.setattr(launcher, "rift_instances", fake.listing)
+    monkeypatch.setattr(launcher.time, "sleep", lambda s: None)
+    monkeypatch.setattr(launcher.signal, "alarm", lambda s: 0)
+    monkeypatch.setattr(launcher.signal, "signal", lambda *a: None)
+    monkeypatch.setattr(launcher.subprocess, "Popen", lambda *a, **k: (_ for _ in ()).throw(AssertionError("ran")))
+    monkeypatch.setattr(launcher.subprocess, "run", lambda *a, **k: (_ for _ in ()).throw(AssertionError("ran")))
+    events: list[str] = []
+
+    def ssh_run(host, port, command, timeout=90, stdin=None):
+        events.append("ssh:" + command[:40])
+        return launcher.subprocess.CompletedProcess([], 0, "SSH_OK BOOT_STARTED", "")
+
+    def scp(port, src, dst, tries=4, timeout=600):
+        events.append(f"scp:{Path(src).name}")
+        if dst.endswith("results.tar.gz"):
+            import io
+            import tarfile
+
+            gate = Path(dst).name.split("_")[0]
+            run = {"rows": 3} if gate == "gate2" else {"rank_rows": 2, "header_rows": 1}
+            blob = json.dumps({"status": "ok", "run": run}).encode()
+            with tarfile.open(dst, "w:gz") as tf:
+                info = tarfile.TarInfo(f"{gate}/DONE.json")
+                info.size = len(blob)
+                tf.addfile(info, io.BytesIO(blob))
+        return True
+
+    def follow_log(host, port, log_path):
+        events.append("follow")
+        return follow()
+
+    monkeypatch.setattr(launcher, "ssh_run", ssh_run)
+    monkeypatch.setattr(launcher, "scp", scp)
+    monkeypatch.setattr(launcher, "follow_log", follow_log)
+    args = types.SimpleNamespace(session="gate23", run_deadline_min=60.0, vm_deadline_min=75.0, max_usd_per_hour=2.5)
+    boot, script = tmp_path / "gate23_boot_cloudrift.py", tmp_path / "gate23_cloudrift_boot.sh"
+    return args, boot, script, events
+
+
+def test_cloudrift_run_terminates_before_unpacking(monkeypatch, tmp_path, capsys):
+    fake = FakeRift()
+    args, boot, script, events = rig(
+        monkeypatch, tmp_path, fake, lambda: {"finished": True, "ended": True, "boot_failed": False}
+    )
+    unpacked_while_rented = []
+    real = launcher.unpack_and_check
+    monkeypatch.setattr(launcher, "unpack_and_check",
+                        lambda *a: unpacked_while_rented.append(bool(fake.instances)) or real(*a))  # fmt: skip
+    rc = launcher.cloudrift_launch(args, boot, script, ["gate2", "gate3"], {"gate2": 3, "gate3": 3})
+    out = capsys.readouterr().out
+    assert rc == 0 and unpacked_while_rented == [False, False] and fake.instances == []
+    assert events[:3] == ["ssh:echo SSH_OK", "scp:gate23_boot_cloudrift.py", "scp:gate23_cloudrift_boot.sh"]
+    assert events[3].startswith("ssh:(GATE23_RUN_UNTIL_UNIX=")
+    assert events[4:] == ["follow", "scp:gate2_results.tar.gz", "scp:gate3_results.tar.gz"]
+    rent = next(c for c in fake.calls if c[:2] == ("instance", "rent"))
+    assert rent[rent.index("--instance-type") + 1] == "rtxpro6000-11-50-500-1l.1" and "fable90" in rent
+    assert rent[rent.index("--image") + 1].endswith("noble-server-cloudimg-amd64.img")
+    assert fake.terminates == 2 and "GATE23-TERMINATED True" in out and "0 active instances" in out
+
+
+def test_cloudrift_terminates_on_any_failure(monkeypatch, tmp_path, capsys):
+    for boom in (RuntimeError("ssh died"), KeyboardInterrupt("signal 15"), TimeoutError("wall")):
+        fake = FakeRift(list_fails=0)
+
+        def follow(exc=boom):
+            raise exc
+
+        args, boot, script, _ = rig(monkeypatch, tmp_path, fake, follow)
+        assert launcher.cloudrift_launch(args, boot, script, ["gate2"], {"gate2": 3}) == 1
+        assert fake.instances == [] and fake.terminates == 2
+        assert "GATE23-TERMINATED True" in capsys.readouterr().out
+    # the rent printed no id, yet an instance exists: it is found by its name and terminated
+    fake = FakeRift(rent_out="error: something\n")
+    args, boot, script, events = rig(monkeypatch, tmp_path, fake, lambda: {})
+    assert launcher.cloudrift_launch(args, boot, script, ["gate2"], {"gate2": 3}) == 1
+    assert fake.instances == [] and events == [] and "rent failed" in capsys.readouterr().out
+    # an instance that will not go away is reported, never passed over
+    fake = FakeRift(ends_after=10**9)
+    args, boot, script, _ = rig(monkeypatch, tmp_path, fake, lambda: {"finished": True, "ended": True})
+    assert launcher.cloudrift_launch(args, boot, script, ["gate2"], {"gate2": 3}) == 3
+    assert "MAY STILL BE BILLED" in capsys.readouterr().out and fake.terminates == 45
+
+
+def test_cloudrift_preflight_rents_nothing(monkeypatch, tmp_path, capsys):
+    fake = FakeRift()
+    args, boot, script, _ = rig(monkeypatch, tmp_path, fake, lambda: {})
+    fake.instances = [{"id": "x", "instance_name": "other", "status": "Active"}]
+    assert launcher.cloudrift_launch(args, boot, script, ["gate2"], {"gate2": 3}) == 2
+    assert "already active" in capsys.readouterr().out
+    fake.instances = []
+    args.max_usd_per_hour = 1.0
+    assert launcher.cloudrift_launch(args, boot, script, ["gate2"], {"gate2": 3}) == 2
+    assert "Nothing was rented" in capsys.readouterr().out
+    fake.list_fails = 1
+    args.max_usd_per_hour = 2.5
+    assert launcher.cloudrift_launch(args, boot, script, ["gate2"], {"gate2": 3}) == 2
+    assert not any(c[:2] == ("instance", "rent") for c in fake.calls) and fake.terminates == 0
+
+
+def test_terminate_waits_out_a_failing_list_call(monkeypatch):
+    fake = FakeRift(ends_after=1, list_fails=3)
+    fake.instances = [{"id": UUID, "instance_name": "gate23", "status": "Active"}]
+    monkeypatch.setattr(launcher, "rift", fake.rift)
+    monkeypatch.setattr(launcher, "rift_instances", fake.listing)
+    monkeypatch.setattr(launcher.time, "sleep", lambda s: None)
+    assert launcher.rift_terminate(UUID, "gate23") is True  # a list call that fails is never read as "none left"
+    assert fake.terminates >= 1 and fake.instances == []
+    fake = FakeRift()
+    fake.instances = [{"id": "other-id", "instance_name": "someone-else", "status": "Active"}]
+    monkeypatch.setattr(launcher, "rift", fake.rift)
+    monkeypatch.setattr(launcher, "rift_instances", fake.listing)
+    assert launcher.rift_terminate(None, "gate23", tries=3) is False and fake.terminates == 0  # not ours: untouched
+
+
+def test_follow_log_reconnects_without_losing_or_repeating_lines(monkeypatch, tmp_path):
+    sessions = [["GATE23-BOOT driver ready\n", "noise\n", "status phase=load gpu=0%\n", "cut li"], [],
+                ["cut line\n", "GATE23-FINISHED\n", "GATE23-BOOT-END 0\n", "never read\n"]]  # fmt: skip
+    starts = []
+
+    class Proc:
+        def __init__(self, cmd, **kwargs):
+            starts.append(cmd[-1])
+            self.stdout = iter(sessions.pop(0))
+            assert kwargs["stderr"] == launcher.subprocess.DEVNULL
+
+        def poll(self):
+            return 0
+
+        def wait(self):
+            return 0
+
+    monkeypatch.setattr(launcher.subprocess, "Popen", Proc)
+    monkeypatch.setattr(launcher.time, "sleep", lambda s: None)
+    log = tmp_path / "launch.log"
+    seen = launcher.follow_log("1.2.3.4", 42901, log)
+    assert seen == {"finished": True, "ended": True, "boot_failed": False}
+    assert [s.split()[2] for s in starts] == ["+1", "+4", "+4"]
+    assert log.read_text().splitlines() == ["GATE23-BOOT driver ready", "noise", "status phase=load gpu=0%",
+                                            "cut line", "GATE23-FINISHED", "GATE23-BOOT-END 0"]  # fmt: skip

@@ -14,6 +14,8 @@ paid. Everything else is the two runners as they are: this file only orders thei
 A gate that fails does not stop the other. Either manifest may be left out to run one gate alone.
 On a machine where Python runs in a virtual environment (CloudRift) the installs go into that environment
 instead of the system Python.
+On a card with more than 70,000 MiB (a 96 GB RTX PRO 6000) the server's `--max-num-seqs` goes from 48 to 80 and
+the requests in flight from 24 (Gate 2) and 32 (Gate 3) to 48 each.
 """
 
 from __future__ import annotations
@@ -33,6 +35,8 @@ from typing import Any
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 G3_COUNTS = {"rank": 0, "rank_done": 0, "chosen_b": 0, "header": 0, "header_done": 0, "accepted": 0}
+BIG_GPU_MIB = 70000  # above this (a 96 GB card) the limits below replace the 40 GB A100 ones
+BIG_GPU = {"max_num_seqs": 80, "gate2_in_flight": 48, "gate3_in_flight": 48}
 
 
 def retarget(installs: list[list[list[str]]], python: str) -> list[list[list[str]]]:
@@ -43,6 +47,33 @@ def retarget(installs: list[list[list[str]]], python: str) -> list[list[list[str
             [[y for x in cmd for y in (("--python", python) if x == "--system" else (x,))] for cmd in alternatives]
         )
     return out
+
+
+def with_max_num_seqs(flags: list[str], n: int) -> list[str]:
+    """A copy of one `vllm serve` flag list with the value after `--max-num-seqs` set to `n`."""
+    out = list(flags)
+    for i, flag in enumerate(out[:-1]):
+        if flag == "--max-num-seqs":
+            out[i + 1] = str(n)
+    return out
+
+
+def autoscale(gpu: list[str], g2: Any, g3: Any) -> dict[str, int] | None:
+    """On a card with more than BIG_GPU_MIB of memory (a 96 GB RTX PRO 6000) raise the server's sequence limit
+    and both gates' requests in flight, so the card is kept full. `gpu`: [name, memory.total in MiB].
+    Returns what was set, or None when the card is smaller or its memory could not be read."""
+    try:
+        mib = int(float(gpu[1]))
+    except (IndexError, TypeError, ValueError):
+        return None
+    if mib <= BIG_GPU_MIB:
+        return None
+    g2.MAX_NUM_SEQS = BIG_GPU["max_num_seqs"]
+    g2.EPISODES_IN_FLIGHT = BIG_GPU["gate2_in_flight"]
+    g3.IN_FLIGHT = BIG_GPU["gate3_in_flight"]
+    g2.BASE_FLAGS = with_max_num_seqs(g2.BASE_FLAGS, g2.MAX_NUM_SEQS)
+    g2.SERVE_FLAGS = [with_max_num_seqs(flags, g2.MAX_NUM_SEQS) for flags in g2.SERVE_FLAGS]
+    return {"gpu_mib": mib, **BIG_GPU}
 
 
 def same_model(a: dict | None, b: dict | None) -> bool:
@@ -102,7 +133,13 @@ def main(argv: list[str] | None = None) -> int:
     s3.counts = dict(G3_COUNTS)
     gpu = g2.gpu_query("name,memory.total")
     g2.log(f"GPU: {gpu}")
-    shared: dict[str, Any] = {"gpu": gpu, "model": model, "combined_run": True}
+    scaled = autoscale(gpu, g2, g3)  # before start_server: the flag lists carry --max-num-seqs
+    g2.log(f"concurrency: max_num_seqs={g2.MAX_NUM_SEQS} gate2_in_flight={g2.EPISODES_IN_FLIGHT} "
+           f"gate3_in_flight={g3.IN_FLIGHT} ({'raised for a big card' if scaled else 'defaults'})")  # fmt: skip
+    shared: dict[str, Any] = {"gpu": gpu, "model": model, "combined_run": True,
+                              "concurrency": {"max_num_seqs": g2.MAX_NUM_SEQS,
+                                              "gate2_in_flight": g2.EPISODES_IN_FLIGHT,
+                                              "gate3_in_flight": g3.IN_FLIGHT, "autoscaled": bool(scaled)}}  # fmt: skip
     sum2: dict[str, Any] = {"status": "not run"}
     sum3: dict[str, Any] = {"status": "not run"}
     server = None

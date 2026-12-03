@@ -329,16 +329,39 @@ A gate that fails does not stop the other. `--gates gate2` or `--gates gate3` ru
 | Backend | GPU | Estimate (unmeasured) | Launch |
 |---|---|---|---|
 | `colab` | one A100 (40 GB) | 9 min boot + 14 + 6 min = 30 min, about 3.0 CU at an assumed 6 CU/h (39 min run apart) | `--launch --audit-ok`; same pre-flight, dead-man and `finally` release as the Gate 2 launcher |
-| `cloudrift` | one RTX PRO 6000 (96 GB) | 16 min boot + 14 + 6 min = 37 min, about 1.3 USD at an assumed 2.10 USD/h | none: dry run only |
+| `cloudrift` | one RTX PRO 6000 (96 GB) | 16 min boot + 14 + 6 min = 37 min, about 1.3 USD at an assumed 2.10 USD/h | `--launch --audit-ok`; `rift` CLI, see below |
 
-- The `cloudrift` backend writes the boot file and `gate23_cloudrift_boot.sh` (NVIDIA driver, `uv`, a virtual
-  environment, then the same boot file) and prints the `rift` / `scp` / `ssh` steps. `--launch` refuses even
-  with `--audit-ok`: renting needs Rohith's explicit OK, and no rent, ssh or terminate call is in the file.
+The `cloudrift` launch (Rohith approved one RTX PRO 6000 rental on 2026-12-03):
+
+- **Before renting.** `rift instance list --json` must show no active instance. `rift instance-type list` must
+  show an RTX PRO 6000 type with at least one free and a per-GPU price at or under `--max-usd-per-hour`
+  (default 2.50; the listed price is for the largest variant, so it is divided by the variant count). The
+  cheapest such type is rented as `<name>.1`. If none qualifies the launcher stops and nothing is rented.
+- **The rental.** `rift instance rent` with SSH key `fable90` and the Ubuntu 24.04 cloud image. From the rent
+  call on, everything is inside `try/finally`: on success, an error, Ctrl-C, SIGTERM, SIGHUP or the
+  `--vm-deadline-min` wall limit, `rift instance terminate -y` is repeated until `rift instance list` shows
+  no active instance. A list call that fails is never read as "none left". If the rent printed no id the
+  instance is found by its name. If the instance will not go, the launcher says so and exits 3.
+- **Uploads.** Only the boot file (277 KB) and `gate23_cloudrift_boot.sh`, by `scp`. The VM builds everything
+  else: NVIDIA driver 595 over an HTTPS mirror, `uv`, a Python 3.12 environment, then the same boot file.
+  vLLM is installed by the runner after the driver is up, because `--torch-backend=auto` reads the driver.
+- **Following the run.** The boot script runs under `nohup`; the launcher follows `gate23.log` with
+  `ssh tail -F`, reconnects from the next line when ssh drops, writes every line to `launch_*.log` and prints
+  the status, `gpu=` and `GATE23` lines.
+- **Deadlines.** `--run-deadline-min` counts from the rent, not from the runner's start, so the boot time is
+  inside it. `--vm-deadline-min` is the wall limit on the Mac.
+- **Results.** The two archives come back by `scp`, the instance is terminated, and only then are they
+  unpacked. Scoring is a separate step.
+- **The Mac must stay awake.** Powering the VM off does not end a CloudRift rental; only `rift instance
+  terminate` from this Mac does. The launcher holds `caffeinate` for its lifetime; closing the lid can still
+  put the Mac to sleep.
+- On a card with more than 70,000 MiB the combined runner raises `--max-num-seqs` from 48 to 80 and the
+  requests in flight to 48 for each gate (24 and 32 on the A100).
 - In a virtual environment the combined runner sends the installs to that environment (`uv pip install
   --python ...` in place of `--system`).
-- On CloudRift a 96 GB card removes Gate 2's main risk (the 20 GB model in 40 GB). Its own risks: the driver
-  and kernel steps were last used with vLLM 0.34, not this nightly; powering the VM off does not end the
-  rental, only `rift instance terminate` does; PDFium draws some pages slightly differently on Linux, which
-  is the same on Colab.
-- Not verified: nothing in `gate23_combined.py` has run on a GPU, and the boot script has not run on a VM.
-  6 tests cover the install retargeting, the model guard, the plan, both boot files and the launch locks.
+- Risks on CloudRift: the driver and kernel steps were last used with vLLM 0.34, not this nightly; PDFium
+  draws some pages slightly differently on Linux, which is the same on Colab.
+- Not verified before the first launch: nothing in `gate23_combined.py` had run on a GPU, and the boot script
+  had not run on a VM. 16 tests cover the install retargeting, the model guard, the plan, both boot files,
+  the launch locks, the big-card limits, the `rift` output parsers, the pre-flight refusals, the terminate
+  loop (failure, interrupt, wall limit, missing id, an instance that will not go) and the log follower.
