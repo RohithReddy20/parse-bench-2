@@ -74,6 +74,7 @@ ENVS: dict[str, dict[str, Any]] = {
     "main": {
         "venv": False,
         "installs": [
+            [["uv", "pip", "install", "--system", "-q", VLLM_MAIN, "httpx", "pillow", "pypdfium2", "huggingface_hub"]],
             [["{py}", "-m", "pip", "install", "-q", VLLM_MAIN, "httpx", "pillow", "pypdfium2", "huggingface_hub"]],
         ],
     },

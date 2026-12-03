@@ -1,0 +1,1736 @@
+{
+ "task": "G2 hybrid chart measurement on unlabelled dev chart pages (dev fold only)",
+ "dataset": {
+  "repo": "llamaindex/ParseBench-2",
+  "revision": "2e95407575ba1ad6aa90842258482a561fae1b33",
+  "repo_type": "dataset"
+ },
+ "baseline_run": "open90_v6 (runs/fable90/v6-final-dev)",
+ "seed": 42,
+ "model": {
+  "key": "inkling2_mini",
+  "repo": "thinkingmachines/Inkling-2-Mini",
+  "revision": "fcd43a4241eb71e9f56f5f4d4bb125438cc613d9",
+  "size_gb": 20.2
+ },
+ "pool": {
+  "need_estimate_dev_pages": 326,
+  "unplaced": 144
+ },
+ "strata": {
+  "3d": {
+   "pages": 10,
+   "pool": 65,
+   "charts": 11,
+   "baseline_mean": 0.6149
+  },
+  "multi_chart": {
+   "pages": 10,
+   "pool": 13,
+   "charts": 26,
+   "baseline_mean": 0.7655
+  },
+  "raster": {
+   "pages": 12,
+   "pool": 48,
+   "charts": 12,
+   "baseline_mean": 0.8406
+  },
+  "vector_line": {
+   "pages": 16,
+   "pool": 56,
+   "charts": 19,
+   "baseline_mean": 0.8915
+  },
+  "control": {
+   "pages": 20,
+   "pool": 155,
+   "charts": 26,
+   "baseline_mean": 0.997
+  }
+ },
+ "targeted": {
+  "pages": 48,
+  "charts": 68,
+  "baseline_mean": 0.7949
+ },
+ "episodes": 94,
+ "notes": {
+  "chart_count_mismatch": 21,
+  "whole_page_crops": 0,
+  "reference_types_seen": {
+   "line": 123,
+   "combo": 79,
+   "bar": 77,
+   "stacked_bar": 61,
+   "other": 12,
+   "scatter": 9,
+   "area": 7,
+   "pie": 4
+  }
+ },
+ "pages": [
+  {
+   "id": "charts/05021ff2-en_p20",
+   "pdf": "charts/05021ff2-en_p20.pdf",
+   "page": 0,
+   "stratum": "vector_line",
+   "baseline": 1.0,
+   "marks_in_charts": 14,
+   "charts_in_reference": 1,
+   "charts": [
+    {
+     "index": 0,
+     "box": [
+      0.1473,
+      0.125,
+      0.846,
+      0.3831
+     ]
+    }
+   ],
+   "whole_page": false
+  },
+  {
+   "id": "charts/2024-ltra_corrected_july_2025_p15",
+   "pdf": "charts/2024-ltra_corrected_july_2025_p15.pdf",
+   "page": 0,
+   "stratum": "raster",
+   "baseline": 1.0,
+   "marks_in_charts": 0,
+   "charts_in_reference": 1,
+   "charts": [
+    {
+     "index": 0,
+     "box": [
+      0.5113,
+      0.5075,
+      0.986,
+      0.8098
+     ]
+    }
+   ],
+   "whole_page": false
+  },
+  {
+   "id": "charts/2024_Annual_Financial_Review_Upstream_FINAL_p19",
+   "pdf": "charts/2024_Annual_Financial_Review_Upstream_FINAL_p19.pdf",
+   "page": 0,
+   "stratum": "control",
+   "baseline": 1.0,
+   "marks_in_charts": 4,
+   "charts_in_reference": 1,
+   "charts": [
+    {
+     "index": 0,
+     "box": [
+      0.0862,
+      0.2585,
+      0.9583,
+      0.8403
+     ]
+    }
+   ],
+   "whole_page": false
+  },
+  {
+   "id": "charts/5._ESM_Staff_Report_on_Comprehensive_Review_p9",
+   "pdf": "charts/5._ESM_Staff_Report_on_Comprehensive_Review_p9.pdf",
+   "page": 0,
+   "stratum": "control",
+   "baseline": 1.0,
+   "marks_in_charts": 7,
+   "charts_in_reference": 1,
+   "charts": [
+    {
+     "index": 0,
+     "box": [
+      0.1179,
+      0.1357,
+      0.8802,
+      0.3929
+     ]
+    }
+   ],
+   "whole_page": false
+  },
+  {
+   "id": "charts/7c6b23db-en_p48",
+   "pdf": "charts/7c6b23db-en_p48.pdf",
+   "page": 0,
+   "stratum": "multi_chart",
+   "baseline": 0.730952,
+   "marks_in_charts": 0,
+   "charts_in_reference": 6,
+   "charts": [
+    {
+     "index": 0,
+     "box": [
+      0.128,
+      0.3171,
+      0.3875,
+      0.5327
+     ]
+    },
+    {
+     "index": 1,
+     "box": [
+      0.4243,
+      0.3171,
+      0.6223,
+      0.5342
+     ]
+    },
+    {
+     "index": 2,
+     "box": [
+      0.6566,
+      0.316,
+      0.8695,
+      0.5325
+     ]
+    },
+    {
+     "index": 3,
+     "box": [
+      0.1506,
+      0.5529,
+      0.3872,
+      0.7883
+     ]
+    },
+    {
+     "index": 4,
+     "box": [
+      0.3963,
+      0.5751,
+      0.6277,
+      0.7674
+     ]
+    },
+    {
+     "index": 5,
+     "box": [
+      0.6418,
+      0.5739,
+      0.8715,
+      0.7672
+     ]
+    }
+   ],
+   "whole_page": false
+  },
+  {
+   "id": "charts/89af4857-en_p11",
+   "pdf": "charts/89af4857-en_p11.pdf",
+   "page": 0,
+   "stratum": "multi_chart",
+   "baseline": 0.697059,
+   "marks_in_charts": 721,
+   "charts_in_reference": 4,
+   "charts": [
+    {
+     "index": 0,
+     "box": [
+      0.1117,
+      0.2572,
+      0.4965,
+      0.5054
+     ]
+    },
+    {
+     "index": 1,
+     "box": [
+      0.5062,
+      0.2566,
+      0.8997,
+      0.5057
+     ]
+    },
+    {
+     "index": 2,
+     "box": [
+      0.1116,
+      0.5184,
+      0.4971,
+      0.7661
+     ]
+    },
+    {
+     "index": 3,
+     "box": [
+      0.5013,
+      0.5341,
+      0.8869,
+      0.766
+     ]
+    }
+   ],
+   "whole_page": false
+  },
+  {
+   "id": "charts/89af4857-en_p15",
+   "pdf": "charts/89af4857-en_p15.pdf",
+   "page": 0,
+   "stratum": "vector_line",
+   "baseline": 0.884783,
+   "marks_in_charts": 143,
+   "charts_in_reference": 1,
+   "charts": [
+    {
+     "index": 0,
+     "box": [
+      0.1113,
+      0.1184,
+      0.8994,
+      0.3443
+     ]
+    }
+   ],
+   "whole_page": false
+  },
+  {
+   "id": "charts/89af4857-en_p22",
+   "pdf": "charts/89af4857-en_p22.pdf",
+   "page": 0,
+   "stratum": "control",
+   "baseline": 1.0,
+   "marks_in_charts": 209,
+   "charts_in_reference": 1,
+   "charts": [
+    {
+     "index": 0,
+     "box": [
+      0.1106,
+      0.1384,
+      0.8879,
+      0.3642
+     ]
+    }
+   ],
+   "whole_page": false
+  },
+  {
+   "id": "charts/COM_2025_26_F1_COMMUNICATION_FROM_COMMISSION_TO_INST_EN_V10_P1_3877708_p19",
+   "pdf": "charts/COM_2025_26_F1_COMMUNICATION_FROM_COMMISSION_TO_INST_EN_V10_P1_3877708_p19.pdf",
+   "page": 0,
+   "stratum": "raster",
+   "baseline": 1.0,
+   "marks_in_charts": 0,
+   "charts_in_reference": 1,
+   "charts": [
+    {
+     "index": 0,
+     "box": [
+      0.1328,
+      0.2655,
+      0.4858,
+      0.4869
+     ]
+    }
+   ],
+   "whole_page": false
+  },
+  {
+   "id": "charts/COM_2025_26_F1_COMMUNICATION_FROM_COMMISSION_TO_INST_EN_V10_P1_3877708_p21",
+   "pdf": "charts/COM_2025_26_F1_COMMUNICATION_FROM_COMMISSION_TO_INST_EN_V10_P1_3877708_p21.pdf",
+   "page": 0,
+   "stratum": "raster",
+   "baseline": 1.0,
+   "marks_in_charts": 1,
+   "charts_in_reference": 1,
+   "charts": [
+    {
+     "index": 0,
+     "box": [
+      0.1234,
+      0.3993,
+      0.8879,
+      0.7058
+     ]
+    }
+   ],
+   "whole_page": false
+  },
+  {
+   "id": "charts/Economic_and_Market_Report-Full_year-2024_p16",
+   "pdf": "charts/Economic_and_Market_Report-Full_year-2024_p16.pdf",
+   "page": 0,
+   "stratum": "raster",
+   "baseline": 1.0,
+   "marks_in_charts": 0,
+   "charts_in_reference": 1,
+   "charts": [
+    {
+     "index": 0,
+     "box": [
+      0.1145,
+      0.4885,
+      0.8839,
+      0.7976
+     ]
+    }
+   ],
+   "whole_page": false
+  },
+  {
+   "id": "charts/EnergyTechnologyPerspectives2024_p35",
+   "pdf": "charts/EnergyTechnologyPerspectives2024_p35.pdf",
+   "page": 0,
+   "stratum": "3d",
+   "baseline": 0.598804,
+   "marks_in_charts": 33,
+   "charts_in_reference": 2,
+   "charts": [
+    {
+     "index": 0,
+     "box": [
+      0.1361,
+      0.1138,
+      0.879,
+      0.3481
+     ]
+    }
+   ],
+   "whole_page": false
+  },
+  {
+   "id": "charts/EnergyTechnologyPerspectives2024_p46",
+   "pdf": "charts/EnergyTechnologyPerspectives2024_p46.pdf",
+   "page": 0,
+   "stratum": "3d",
+   "baseline": 0.525,
+   "marks_in_charts": 48,
+   "charts_in_reference": 5,
+   "charts": [
+    {
+     "index": 0,
+     "box": [
+      0.1291,
+      0.4033,
+      0.8525,
+      0.626
+     ]
+    }
+   ],
+   "whole_page": false
+  },
+  {
+   "id": "charts/EnergyTechnologyPerspectives2024_p52",
+   "pdf": "charts/EnergyTechnologyPerspectives2024_p52.pdf",
+   "page": 0,
+   "stratum": "control",
+   "baseline": 1.0,
+   "marks_in_charts": 10,
+   "charts_in_reference": 1,
+   "charts": [
+    {
+     "index": 0,
+     "box": [
+      0.137,
+      0.1157,
+      0.8695,
+      0.3549
+     ]
+    }
+   ],
+   "whole_page": false
+  },
+  {
+   "id": "charts/EnergyTechnologyPerspectives2024_p53",
+   "pdf": "charts/EnergyTechnologyPerspectives2024_p53.pdf",
+   "page": 0,
+   "stratum": "3d",
+   "baseline": 0.934848,
+   "marks_in_charts": 28,
+   "charts_in_reference": 1,
+   "charts": [
+    {
+     "index": 0,
+     "box": [
+      0.1248,
+      0.3562,
+      0.8673,
+      0.5852
+     ]
+    }
+   ],
+   "whole_page": false
+  },
+  {
+   "id": "charts/GWR-2024_Layout_E_RGB_Web_p75",
+   "pdf": "charts/GWR-2024_Layout_E_RGB_Web_p75.pdf",
+   "page": 0,
+   "stratum": "multi_chart",
+   "baseline": 1.0,
+   "marks_in_charts": 5,
+   "charts_in_reference": 4,
+   "charts": [
+    {
+     "index": 0,
+     "box": [
+      0.0704,
+      0.2023,
+      0.5029,
+      0.4345
+     ]
+    },
+    {
+     "index": 1,
+     "box": [
+      0.5192,
+      0.2008,
+      0.9505,
+      0.4348
+     ]
+    },
+    {
+     "index": 2,
+     "box": [
+      0.0702,
+      0.4418,
+      0.5027,
+      0.6742
+     ]
+    },
+    {
+     "index": 3,
+     "box": [
+      0.5188,
+      0.4425,
+      0.9506,
+      0.6745
+     ]
+    }
+   ],
+   "whole_page": false
+  },
+  {
+   "id": "charts/Quarterly-Sector-and-Investment-Research-Update-Q1-2025_p4",
+   "pdf": "charts/Quarterly-Sector-and-Investment-Research-Update-Q1-2025_p4.pdf",
+   "page": 0,
+   "stratum": "vector_line",
+   "baseline": 0.782609,
+   "marks_in_charts": 14,
+   "charts_in_reference": 2,
+   "charts": [
+    {
+     "index": 0,
+     "box": [
+      0.0297,
+      0.3787,
+      0.4784,
+      0.8736
+     ]
+    },
+    {
+     "index": 1,
+     "box": [
+      0.5195,
+      0.3928,
+      0.9491,
+      0.8556
+     ]
+    }
+   ],
+   "whole_page": false
+  },
+  {
+   "id": "charts/Renewables2025_1_p24",
+   "pdf": "charts/Renewables2025_1_p24.pdf",
+   "page": 0,
+   "stratum": "control",
+   "baseline": 0.99,
+   "marks_in_charts": 20,
+   "charts_in_reference": 1,
+   "charts": [
+    {
+     "index": 0,
+     "box": [
+      0.1287,
+      0.2595,
+      0.8386,
+      0.4885
+     ]
+    }
+   ],
+   "whole_page": false
+  },
+  {
+   "id": "charts/Renewables2025_1_p30",
+   "pdf": "charts/Renewables2025_1_p30.pdf",
+   "page": 0,
+   "stratum": "3d",
+   "baseline": 0.5,
+   "marks_in_charts": 42,
+   "charts_in_reference": 1,
+   "charts": [
+    {
+     "index": 0,
+     "box": [
+      0.1261,
+      0.3661,
+      0.8677,
+      0.5715
+     ]
+    }
+   ],
+   "whole_page": false
+  },
+  {
+   "id": "charts/Renewables2025_1_p36",
+   "pdf": "charts/Renewables2025_1_p36.pdf",
+   "page": 0,
+   "stratum": "3d",
+   "baseline": 0.759091,
+   "marks_in_charts": 21,
+   "charts_in_reference": 2,
+   "charts": [
+    {
+     "index": 0,
+     "box": [
+      0.125,
+      0.4816,
+      0.8765,
+      0.7555
+     ]
+    }
+   ],
+   "whole_page": false
+  },
+  {
+   "id": "charts/Renewables2025_1_p81",
+   "pdf": "charts/Renewables2025_1_p81.pdf",
+   "page": 0,
+   "stratum": "3d",
+   "baseline": 0.0,
+   "marks_in_charts": 32,
+   "charts_in_reference": 1,
+   "charts": [
+    {
+     "index": 0,
+     "box": [
+      0.1219,
+      0.164,
+      0.8765,
+      0.4496
+     ]
+    }
+   ],
+   "whole_page": false
+  },
+  {
+   "id": "charts/SSIF-Visa-Report_p6",
+   "pdf": "charts/SSIF-Visa-Report_p6.pdf",
+   "page": 0,
+   "stratum": "vector_line",
+   "baseline": 0.95,
+   "marks_in_charts": 44,
+   "charts_in_reference": 1,
+   "charts": [
+    {
+     "index": 0,
+     "box": [
+      0.4091,
+      0.3313,
+      0.9453,
+      0.7009
+     ]
+    }
+   ],
+   "whole_page": false
+  },
+  {
+   "id": "charts/TRS241_Web_p88",
+   "pdf": "charts/TRS241_Web_p88.pdf",
+   "page": 0,
+   "stratum": "multi_chart",
+   "baseline": 0.94,
+   "marks_in_charts": 0,
+   "charts_in_reference": 5,
+   "charts": [
+    {
+     "index": 0,
+     "box": [
+      0.1732,
+      0.0809,
+      0.8378,
+      0.7753
+     ]
+    }
+   ],
+   "whole_page": false
+  },
+  {
+   "id": "charts/TSLA-Q4-2024-Update_p9",
+   "pdf": "charts/TSLA-Q4-2024-Update_p9.pdf",
+   "page": 0,
+   "stratum": "vector_line",
+   "baseline": 1.0,
+   "marks_in_charts": 32,
+   "charts_in_reference": 1,
+   "charts": [
+    {
+     "index": 0,
+     "box": [
+      0.5393,
+      0.6101,
+      0.9654,
+      0.9009
+     ]
+    }
+   ],
+   "whole_page": false
+  },
+  {
+   "id": "charts/The_State_of_UK_Competition_Report_2024_p22",
+   "pdf": "charts/The_State_of_UK_Competition_Report_2024_p22.pdf",
+   "page": 0,
+   "stratum": "multi_chart",
+   "baseline": 0.525,
+   "marks_in_charts": 0,
+   "charts_in_reference": 10,
+   "charts": [
+    {
+     "index": 0,
+     "box": [
+      0.149,
+      0.2923,
+      0.8087,
+      0.8926
+     ]
+    }
+   ],
+   "whole_page": false
+  },
+  {
+   "id": "charts/The_State_of_UK_Competition_Report_2024_p31",
+   "pdf": "charts/The_State_of_UK_Competition_Report_2024_p31.pdf",
+   "page": 0,
+   "stratum": "raster",
+   "baseline": 0.0,
+   "marks_in_charts": 0,
+   "charts_in_reference": 1,
+   "charts": [
+    {
+     "index": 0,
+     "box": [
+      0.1383,
+      0.4855,
+      0.8429,
+      0.8157
+     ]
+    }
+   ],
+   "whole_page": false
+  },
+  {
+   "id": "charts/Treasury_Bulletin_2025_06_p13",
+   "pdf": "charts/Treasury_Bulletin_2025_06_p13.pdf",
+   "page": 0,
+   "stratum": "raster",
+   "baseline": 0.733333,
+   "marks_in_charts": 0,
+   "charts_in_reference": 1,
+   "charts": [
+    {
+     "index": 0,
+     "box": [
+      0.2969,
+      0.6211,
+      0.6911,
+      0.8999
+     ]
+    }
+   ],
+   "whole_page": false
+  },
+  {
+   "id": "charts/World_Inequality_Report_2026_p105",
+   "pdf": "charts/World_Inequality_Report_2026_p105.pdf",
+   "page": 0,
+   "stratum": "vector_line",
+   "baseline": 0.9,
+   "marks_in_charts": 65,
+   "charts_in_reference": 1,
+   "charts": [
+    {
+     "index": 0,
+     "box": [
+      0.1148,
+      0.1504,
+      0.9046,
+      0.3737
+     ]
+    }
+   ],
+   "whole_page": false
+  },
+  {
+   "id": "charts/World_Inequality_Report_2026_p131",
+   "pdf": "charts/World_Inequality_Report_2026_p131.pdf",
+   "page": 0,
+   "stratum": "control",
+   "baseline": 1.0,
+   "marks_in_charts": 148,
+   "charts_in_reference": 2,
+   "charts": [
+    {
+     "index": 0,
+     "box": [
+      0.121,
+      0.1353,
+      0.8921,
+      0.4023
+     ]
+    }
+   ],
+   "whole_page": false
+  },
+  {
+   "id": "charts/World_Inequality_Report_2026_p132",
+   "pdf": "charts/World_Inequality_Report_2026_p132.pdf",
+   "page": 0,
+   "stratum": "vector_line",
+   "baseline": 1.0,
+   "marks_in_charts": 136,
+   "charts_in_reference": 1,
+   "charts": [
+    {
+     "index": 0,
+     "box": [
+      0.0969,
+      0.1256,
+      0.8724,
+      0.3737
+     ]
+    }
+   ],
+   "whole_page": false
+  },
+  {
+   "id": "charts/World_Inequality_Report_2026_p151",
+   "pdf": "charts/World_Inequality_Report_2026_p151.pdf",
+   "page": 0,
+   "stratum": "vector_line",
+   "baseline": 0.504605,
+   "marks_in_charts": 378,
+   "charts_in_reference": 2,
+   "charts": [
+    {
+     "index": 0,
+     "box": [
+      0.1196,
+      0.2342,
+      0.8945,
+      0.7209
+     ]
+    }
+   ],
+   "whole_page": false
+  },
+  {
+   "id": "charts/World_Inequality_Report_2026_p24",
+   "pdf": "charts/World_Inequality_Report_2026_p24.pdf",
+   "page": 0,
+   "stratum": "vector_line",
+   "baseline": 0.9,
+   "marks_in_charts": 177,
+   "charts_in_reference": 2,
+   "charts": [
+    {
+     "index": 0,
+     "box": [
+      0.0908,
+      0.1447,
+      0.8764,
+      0.3845
+     ]
+    },
+    {
+     "index": 1,
+     "box": [
+      0.0972,
+      0.5429,
+      0.8709,
+      0.8108
+     ]
+    }
+   ],
+   "whole_page": false
+  },
+  {
+   "id": "charts/World_Inequality_Report_2026_p43",
+   "pdf": "charts/World_Inequality_Report_2026_p43.pdf",
+   "page": 0,
+   "stratum": "vector_line",
+   "baseline": 0.95,
+   "marks_in_charts": 36,
+   "charts_in_reference": 1,
+   "charts": [
+    {
+     "index": 0,
+     "box": [
+      0.1148,
+      0.1373,
+      0.9021,
+      0.4059
+     ]
+    }
+   ],
+   "whole_page": false
+  },
+  {
+   "id": "charts/World_Inequality_Report_2026_p98",
+   "pdf": "charts/World_Inequality_Report_2026_p98.pdf",
+   "page": 0,
+   "stratum": "control",
+   "baseline": 1.0,
+   "marks_in_charts": 156,
+   "charts_in_reference": 2,
+   "charts": [
+    {
+     "index": 0,
+     "box": [
+      0.0915,
+      0.15,
+      0.8774,
+      0.3937
+     ]
+    },
+    {
+     "index": 1,
+     "box": [
+      0.0918,
+      0.546,
+      0.8774,
+      0.7692
+     ]
+    }
+   ],
+   "whole_page": false
+  },
+  {
+   "id": "charts/World_Manufacturing_Production_2024_Q3_p11",
+   "pdf": "charts/World_Manufacturing_Production_2024_Q3_p11.pdf",
+   "page": 0,
+   "stratum": "control",
+   "baseline": 1.0,
+   "marks_in_charts": 30,
+   "charts_in_reference": 1,
+   "charts": [
+    {
+     "index": 0,
+     "box": [
+      0.6647,
+      0.1682,
+      0.8761,
+      0.3169
+     ]
+    },
+    {
+     "index": 1,
+     "box": [
+      0.1092,
+      0.3723,
+      0.8896,
+      0.7192
+     ]
+    },
+    {
+     "index": 2,
+     "box": [
+      0.6792,
+      0.775,
+      0.8609,
+      0.912
+     ]
+    }
+   ],
+   "whole_page": false
+  },
+  {
+   "id": "charts/ac8b3538-en_p130",
+   "pdf": "charts/ac8b3538-en_p130.pdf",
+   "page": 0,
+   "stratum": "control",
+   "baseline": 1.0,
+   "marks_in_charts": 68,
+   "charts_in_reference": 2,
+   "charts": [
+    {
+     "index": 0,
+     "box": [
+      0.109,
+      0.3519,
+      0.8869,
+      0.5906
+     ]
+    }
+   ],
+   "whole_page": false
+  },
+  {
+   "id": "charts/ac8b3538-en_p182",
+   "pdf": "charts/ac8b3538-en_p182.pdf",
+   "page": 0,
+   "stratum": "control",
+   "baseline": 1.0,
+   "marks_in_charts": 29,
+   "charts_in_reference": 1,
+   "charts": [
+    {
+     "index": 0,
+     "box": [
+      0.1126,
+      0.231,
+      0.8765,
+      0.4812
+     ]
+    }
+   ],
+   "whole_page": false
+  },
+  {
+   "id": "charts/ac8b3538-en_p183",
+   "pdf": "charts/ac8b3538-en_p183.pdf",
+   "page": 0,
+   "stratum": "control",
+   "baseline": 1.0,
+   "marks_in_charts": 43,
+   "charts_in_reference": 1,
+   "charts": [
+    {
+     "index": 0,
+     "box": [
+      0.1051,
+      0.1594,
+      0.8666,
+      0.4107
+     ]
+    }
+   ],
+   "whole_page": false
+  },
+  {
+   "id": "charts/ac8b3538-en_p19",
+   "pdf": "charts/ac8b3538-en_p19.pdf",
+   "page": 0,
+   "stratum": "multi_chart",
+   "baseline": 0.522877,
+   "marks_in_charts": 46,
+   "charts_in_reference": 6,
+   "charts": [
+    {
+     "index": 0,
+     "box": [
+      0.0998,
+      0.076,
+      0.9026,
+      0.8584
+     ]
+    }
+   ],
+   "whole_page": false
+  },
+  {
+   "id": "charts/ac8b3538-en_p232",
+   "pdf": "charts/ac8b3538-en_p232.pdf",
+   "page": 0,
+   "stratum": "raster",
+   "baseline": 1.0,
+   "marks_in_charts": 6,
+   "charts_in_reference": 1,
+   "charts": [
+    {
+     "index": 0,
+     "box": [
+      0.1106,
+      0.3405,
+      0.8826,
+      0.768
+     ]
+    }
+   ],
+   "whole_page": false
+  },
+  {
+   "id": "charts/ac8b3538-en_p36",
+   "pdf": "charts/ac8b3538-en_p36.pdf",
+   "page": 0,
+   "stratum": "control",
+   "baseline": 1.0,
+   "marks_in_charts": 65,
+   "charts_in_reference": 2,
+   "charts": [
+    {
+     "index": 0,
+     "box": [
+      0.1149,
+      0.2449,
+      0.8772,
+      0.4715
+     ]
+    }
+   ],
+   "whole_page": false
+  },
+  {
+   "id": "charts/ac8b3538-en_p62",
+   "pdf": "charts/ac8b3538-en_p62.pdf",
+   "page": 0,
+   "stratum": "3d",
+   "baseline": 0.019697,
+   "marks_in_charts": 258,
+   "charts_in_reference": 15,
+   "charts": [
+    {
+     "index": 0,
+     "box": [
+      0.1302,
+      0.0678,
+      0.8598,
+      0.8689
+     ]
+    }
+   ],
+   "whole_page": false
+  },
+  {
+   "id": "charts/ac8b3538-en_p76",
+   "pdf": "charts/ac8b3538-en_p76.pdf",
+   "page": 0,
+   "stratum": "control",
+   "baseline": 1.0,
+   "marks_in_charts": 48,
+   "charts_in_reference": 2,
+   "charts": [
+    {
+     "index": 0,
+     "box": [
+      0.1014,
+      0.1439,
+      0.8963,
+      0.6494
+     ]
+    }
+   ],
+   "whole_page": false
+  },
+  {
+   "id": "charts/ac8b3538-en_p86",
+   "pdf": "charts/ac8b3538-en_p86.pdf",
+   "page": 0,
+   "stratum": "control",
+   "baseline": 1.0,
+   "marks_in_charts": 23,
+   "charts_in_reference": 2,
+   "charts": [
+    {
+     "index": 0,
+     "box": [
+      0.1079,
+      0.4028,
+      0.8736,
+      0.6404
+     ]
+    }
+   ],
+   "whole_page": false
+  },
+  {
+   "id": "charts/ac8b3538-en_p93",
+   "pdf": "charts/ac8b3538-en_p93.pdf",
+   "page": 0,
+   "stratum": "3d",
+   "baseline": 1.0,
+   "marks_in_charts": 14,
+   "charts_in_reference": 2,
+   "charts": [
+    {
+     "index": 0,
+     "box": [
+      0.1116,
+      0.1516,
+      0.8821,
+      0.4025
+     ]
+    }
+   ],
+   "whole_page": false
+  },
+  {
+   "id": "charts/article_thebeatjun2025_p12",
+   "pdf": "charts/article_thebeatjun2025_p12.pdf",
+   "page": 0,
+   "stratum": "raster",
+   "baseline": 0.821589,
+   "marks_in_charts": 7,
+   "charts_in_reference": 1,
+   "charts": [
+    {
+     "index": 0,
+     "box": [
+      0.0333,
+      0.3408,
+      0.9538,
+      0.8644
+     ]
+    }
+   ],
+   "whole_page": false
+  },
+  {
+   "id": "charts/article_thebeatjun2025_p33",
+   "pdf": "charts/article_thebeatjun2025_p33.pdf",
+   "page": 0,
+   "stratum": "multi_chart",
+   "baseline": 0.773585,
+   "marks_in_charts": 13,
+   "charts_in_reference": 4,
+   "charts": [
+    {
+     "index": 0,
+     "box": [
+      0.0257,
+      0.2582,
+      0.4845,
+      0.534
+     ]
+    },
+    {
+     "index": 1,
+     "box": [
+      0.5085,
+      0.2581,
+      0.9671,
+      0.5312
+     ]
+    },
+    {
+     "index": 2,
+     "box": [
+      0.0274,
+      0.6002,
+      0.4723,
+      0.8446
+     ]
+    },
+    {
+     "index": 3,
+     "box": [
+      0.51,
+      0.6063,
+      0.9635,
+      0.8434
+     ]
+    }
+   ],
+   "whole_page": false
+  },
+  {
+   "id": "charts/article_thebeatjun2025_p6",
+   "pdf": "charts/article_thebeatjun2025_p6.pdf",
+   "page": 0,
+   "stratum": "raster",
+   "baseline": 0.820588,
+   "marks_in_charts": 2,
+   "charts_in_reference": 1,
+   "charts": [
+    {
+     "index": 0,
+     "box": [
+      0.0493,
+      0.3769,
+      0.9405,
+      0.8651
+     ]
+    }
+   ],
+   "whole_page": false
+  },
+  {
+   "id": "charts/article_thebeatjun2025_p8",
+   "pdf": "charts/article_thebeatjun2025_p8.pdf",
+   "page": 0,
+   "stratum": "control",
+   "baseline": 0.95,
+   "marks_in_charts": 6,
+   "charts_in_reference": 1,
+   "charts": [
+    {
+     "index": 0,
+     "box": [
+      0.0349,
+      0.3529,
+      0.9573,
+      0.8579
+     ]
+    }
+   ],
+   "whole_page": false
+  },
+  {
+   "id": "charts/b263dc5d-en_p116",
+   "pdf": "charts/b263dc5d-en_p116.pdf",
+   "page": 0,
+   "stratum": "multi_chart",
+   "baseline": 0.746032,
+   "marks_in_charts": 113,
+   "charts_in_reference": 6,
+   "charts": [
+    {
+     "index": 0,
+     "box": [
+      0.1115,
+      0.1182,
+      0.8991,
+      0.8143
+     ]
+    }
+   ],
+   "whole_page": false
+  },
+  {
+   "id": "charts/employment_and_social_developments_in_europe_esde_2024_report_p100",
+   "pdf": "charts/employment_and_social_developments_in_europe_esde_2024_report_p100.pdf",
+   "page": 0,
+   "stratum": "raster",
+   "baseline": 1.0,
+   "marks_in_charts": 5,
+   "charts_in_reference": 1,
+   "charts": [
+    {
+     "index": 0,
+     "box": [
+      0.2218,
+      0.109,
+      0.7583,
+      0.391
+     ]
+    }
+   ],
+   "whole_page": false
+  },
+  {
+   "id": "charts/employment_and_social_developments_in_europe_esde_2024_report_p20",
+   "pdf": "charts/employment_and_social_developments_in_europe_esde_2024_report_p20.pdf",
+   "page": 0,
+   "stratum": "control",
+   "baseline": 1.0,
+   "marks_in_charts": 142,
+   "charts_in_reference": 3,
+   "charts": [
+    {
+     "index": 0,
+     "box": [
+      0.2646,
+      0.121,
+      0.7298,
+      0.2961
+     ]
+    },
+    {
+     "index": 1,
+     "box": [
+      0.1023,
+      0.4638,
+      0.5016,
+      0.628
+     ]
+    },
+    {
+     "index": 2,
+     "box": [
+      0.4932,
+      0.4676,
+      0.8932,
+      0.6301
+     ]
+    }
+   ],
+   "whole_page": false
+  },
+  {
+   "id": "charts/employment_and_social_developments_in_europe_esde_2024_report_p40",
+   "pdf": "charts/employment_and_social_developments_in_europe_esde_2024_report_p40.pdf",
+   "page": 0,
+   "stratum": "vector_line",
+   "baseline": 1.0,
+   "marks_in_charts": 60,
+   "charts_in_reference": 2,
+   "charts": [
+    {
+     "index": 0,
+     "box": [
+      0.2686,
+      0.2241,
+      0.7293,
+      0.3881
+     ]
+    }
+   ],
+   "whole_page": false
+  },
+  {
+   "id": "charts/employment_and_social_developments_in_europe_esde_2024_report_p55",
+   "pdf": "charts/employment_and_social_developments_in_europe_esde_2024_report_p55.pdf",
+   "page": 0,
+   "stratum": "multi_chart",
+   "baseline": 0.941525,
+   "marks_in_charts": 63,
+   "charts_in_reference": 4,
+   "charts": [
+    {
+     "index": 0,
+     "box": [
+      0.2418,
+      0.0904,
+      0.7435,
+      0.2776
+     ]
+    },
+    {
+     "index": 1,
+     "box": [
+      0.2231,
+      0.4983,
+      0.7642,
+      0.6995
+     ]
+    }
+   ],
+   "whole_page": false
+  },
+  {
+   "id": "charts/employment_and_social_developments_in_europe_esde_2024_report_p56",
+   "pdf": "charts/employment_and_social_developments_in_europe_esde_2024_report_p56.pdf",
+   "page": 0,
+   "stratum": "vector_line",
+   "baseline": 1.0,
+   "marks_in_charts": 14,
+   "charts_in_reference": 2,
+   "charts": [
+    {
+     "index": 0,
+     "box": [
+      0.2228,
+      0.3834,
+      0.7686,
+      0.572
+     ]
+    }
+   ],
+   "whole_page": false
+  },
+  {
+   "id": "charts/employment_and_social_developments_in_europe_esde_2024_report_p73",
+   "pdf": "charts/employment_and_social_developments_in_europe_esde_2024_report_p73.pdf",
+   "page": 0,
+   "stratum": "raster",
+   "baseline": 0.860714,
+   "marks_in_charts": 6,
+   "charts_in_reference": 1,
+   "charts": [
+    {
+     "index": 0,
+     "box": [
+      0.1636,
+      0.2552,
+      0.8351,
+      0.5008
+     ]
+    }
+   ],
+   "whole_page": false
+  },
+  {
+   "id": "charts/employment_and_social_developments_in_europe_esde_2024_report_p74",
+   "pdf": "charts/employment_and_social_developments_in_europe_esde_2024_report_p74.pdf",
+   "page": 0,
+   "stratum": "3d",
+   "baseline": 1.0,
+   "marks_in_charts": 40,
+   "charts_in_reference": 3,
+   "charts": [
+    {
+     "index": 0,
+     "box": [
+      0.139,
+      0.1995,
+      0.8366,
+      0.377
+     ]
+    }
+   ],
+   "whole_page": false
+  },
+  {
+   "id": "charts/employment_and_social_developments_in_europe_esde_2024_report_p89",
+   "pdf": "charts/employment_and_social_developments_in_europe_esde_2024_report_p89.pdf",
+   "page": 0,
+   "stratum": "vector_line",
+   "baseline": 1.0,
+   "marks_in_charts": 14,
+   "charts_in_reference": 2,
+   "charts": [
+    {
+     "index": 0,
+     "box": [
+      0.4981,
+      0.1056,
+      0.8584,
+      0.2651
+     ]
+    },
+    {
+     "index": 1,
+     "box": [
+      0.1444,
+      0.1059,
+      0.5038,
+      0.2645
+     ]
+    }
+   ],
+   "whole_page": false
+  },
+  {
+   "id": "charts/investing-in-education-2025-NC0125093ENN-1_p11",
+   "pdf": "charts/investing-in-education-2025-NC0125093ENN-1_p11.pdf",
+   "page": 0,
+   "stratum": "raster",
+   "baseline": 0.850714,
+   "marks_in_charts": 0,
+   "charts_in_reference": 1,
+   "charts": [
+    {
+     "index": 0,
+     "box": [
+      0.1667,
+      0.1839,
+      0.8291,
+      0.4695
+     ]
+    }
+   ],
+   "whole_page": false
+  },
+  {
+   "id": "charts/investing-in-education-2025-NC0125093ENN-1_p12",
+   "pdf": "charts/investing-in-education-2025-NC0125093ENN-1_p12.pdf",
+   "page": 0,
+   "stratum": "3d",
+   "baseline": 0.812054,
+   "marks_in_charts": 0,
+   "charts_in_reference": 2,
+   "charts": [
+    {
+     "index": 0,
+     "box": [
+      0.1156,
+      0.1662,
+      0.8716,
+      0.4186
+     ]
+    },
+    {
+     "index": 1,
+     "box": [
+      0.1158,
+      0.5091,
+      0.8722,
+      0.7493
+     ]
+    }
+   ],
+   "whole_page": false
+  },
+  {
+   "id": "charts/investing-in-education-2025-NC0125093ENN-1_p14",
+   "pdf": "charts/investing-in-education-2025-NC0125093ENN-1_p14.pdf",
+   "page": 0,
+   "stratum": "control",
+   "baseline": 1.0,
+   "marks_in_charts": 0,
+   "charts_in_reference": 1,
+   "charts": [
+    {
+     "index": 0,
+     "box": [
+      0.1156,
+      0.1892,
+      0.858,
+      0.4183
+     ]
+    }
+   ],
+   "whole_page": false
+  },
+  {
+   "id": "charts/natural-catastrophe-and-climate-report-2023_p16",
+   "pdf": "charts/natural-catastrophe-and-climate-report-2023_p16.pdf",
+   "page": 0,
+   "stratum": "multi_chart",
+   "baseline": 0.7775,
+   "marks_in_charts": 199,
+   "charts_in_reference": 5,
+   "charts": [
+    {
+     "index": 0,
+     "box": [
+      0.0465,
+      0.2514,
+      0.9519,
+      0.5549
+     ]
+    },
+    {
+     "index": 1,
+     "box": [
+      0.0471,
+      0.6123,
+      0.9488,
+      0.9288
+     ]
+    }
+   ],
+   "whole_page": false
+  },
+  {
+   "id": "charts/natural-catastrophe-and-climate-report-2023_p72",
+   "pdf": "charts/natural-catastrophe-and-climate-report-2023_p72.pdf",
+   "page": 0,
+   "stratum": "control",
+   "baseline": 1.0,
+   "marks_in_charts": 194,
+   "charts_in_reference": 2,
+   "charts": [
+    {
+     "index": 0,
+     "box": [
+      0.0513,
+      0.1119,
+      0.9508,
+      0.3839
+     ]
+    },
+    {
+     "index": 1,
+     "box": [
+      0.0496,
+      0.4607,
+      0.9507,
+      0.7324
+     ]
+    }
+   ],
+   "whole_page": false
+  },
+  {
+   "id": "charts/natural-catastrophe-and-climate-report-q3-2025_p23",
+   "pdf": "charts/natural-catastrophe-and-climate-report-q3-2025_p23.pdf",
+   "page": 0,
+   "stratum": "vector_line",
+   "baseline": 1.0,
+   "marks_in_charts": 26,
+   "charts_in_reference": 1,
+   "charts": [
+    {
+     "index": 0,
+     "box": [
+      0.0515,
+      0.6458,
+      0.9497,
+      0.8614
+     ]
+    }
+   ],
+   "whole_page": false
+  },
+  {
+   "id": "charts/sigma-1-2021-en_p6",
+   "pdf": "charts/sigma-1-2021-en_p6.pdf",
+   "page": 0,
+   "stratum": "control",
+   "baseline": 1.0,
+   "marks_in_charts": 215,
+   "charts_in_reference": 1,
+   "charts": [
+    {
+     "index": 0,
+     "box": [
+      0.063,
+      0.4743,
+      0.8975,
+      0.7111
+     ]
+    }
+   ],
+   "whole_page": false
+  },
+  {
+   "id": "charts/tdr2023ch1_en_p19",
+   "pdf": "charts/tdr2023ch1_en_p19.pdf",
+   "page": 0,
+   "stratum": "vector_line",
+   "baseline": 0.391758,
+   "marks_in_charts": 35,
+   "charts_in_reference": 1,
+   "charts": [
+    {
+     "index": 0,
+     "box": [
+      0.1181,
+      0.5058,
+      0.8794,
+      0.768
+     ]
+    }
+   ],
+   "whole_page": false
+  },
+  {
+   "id": "charts/tdr2023ch1_en_p5",
+   "pdf": "charts/tdr2023ch1_en_p5.pdf",
+   "page": 0,
+   "stratum": "vector_line",
+   "baseline": 1.0,
+   "marks_in_charts": 14,
+   "charts_in_reference": 1,
+   "charts": [
+    {
+     "index": 0,
+     "box": [
+      0.4253,
+      0.4839,
+      0.8829,
+      0.8232
+     ]
+    }
+   ],
+   "whole_page": false
+  },
+  {
+   "id": "charts/wtr24_ch2_e_p3",
+   "pdf": "charts/wtr24_ch2_e_p3.pdf",
+   "page": 0,
+   "stratum": "control",
+   "baseline": 1.0,
+   "marks_in_charts": 44,
+   "charts_in_reference": 1,
+   "charts": [
+    {
+     "index": 0,
+     "box": [
+      0.0847,
+      0.6176,
+      0.9141,
+      0.853
+     ]
+    }
+   ],
+   "whole_page": false
+  }
+ ]
+}

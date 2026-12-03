@@ -43,7 +43,12 @@ VM_PAGE_FIELDS = ("id", "pdf", "page", "slices", "table_boxes", "text_blocks")  
 VM_MODEL_FIELDS = ("key", "repo", "revision", "env", "slices", "input", "optional", "gated")
 
 # Planning numbers for the estimate only (an L4, vLLM, bf16). Replace them with the measured ones after the run.
-L4_CU_PER_HOUR = 2.0  # check `colab usage` while the runtime is up; the estimate scales with it
+# Per GPU: assumed CU/h (the real rate is read from `colab usage` once the runtime is up), speed against the
+# L4, and tighter deadlines for the dearer card.
+GPUS = {
+    "L4": {"cu_per_hour": 2.0, "speed": 1.0, "run_deadline": 75.0, "vm_deadline": 100.0},
+    "A100": {"cu_per_hour": 6.0, "speed": 3.0, "run_deadline": 40.0, "vm_deadline": 55.0},
+}
 BOOT_MIN = 6.0  # pip install of vLLM, first weights, page renders
 LOAD_MIN = {"granite_vision": 3.0, "granite_docling": 3.0, "mineru25_pro": 2.0, "firered_ocr": 2.5, "glm_ocr": 2.0,
             "indic_altslate": 2.0}  # fmt: skip
@@ -117,7 +122,8 @@ def build_boot(manifest: dict, run_deadline: float, vm_deadline: float, extra: l
     return path
 
 
-def plan(manifest: dict, selected: list[str]) -> tuple[float, list[str]]:
+def plan(manifest: dict, selected: list[str], gpu: str = "L4") -> tuple[float, list[str]]:
+    g = GPUS[gpu]
     models = {m["key"]: m for m in manifest["models"]}
     lines = [
         f"{'model':16s} {'pages':>5s} {'requests':>8s} {'load min':>8s} {'infer min':>9s}",
@@ -126,12 +132,12 @@ def plan(manifest: dict, selected: list[str]) -> tuple[float, list[str]]:
     for key in selected:
         m = models[key]
         n = m["requests"]
-        infer = n * TOKENS_PER_REQUEST[key] / TOKENS_PER_SECOND[key] / 60
+        infer = n * TOKENS_PER_REQUEST[key] / TOKENS_PER_SECOND[key] / 60 / g["speed"]
         total += LOAD_MIN[key] + infer
         lines.append(f"{key:16s} {m['unique_pages']:5d} {n:8d} {LOAD_MIN[key]:8.1f} {infer:9.1f}")
-    lines.append(f"boot {BOOT_MIN:.0f} min + models = about {total:.0f} min on the L4")
+    lines.append(f"boot {BOOT_MIN:.0f} min + models = about {total:.0f} min on the {gpu}")
     lines.append(
-        f"at {L4_CU_PER_HOUR:.1f} CU/h that is about {total / 60 * L4_CU_PER_HOUR:.1f} compute units "
+        f"at {g['cu_per_hour']:.1f} CU/h that is about {total / 60 * g['cu_per_hour']:.1f} compute units "
         "(the cap is the deadline)"
     )
     return total, lines
@@ -146,6 +152,11 @@ def usage() -> tuple[float | None, int | None, str]:
     bal = re.search(r"balance:\s*([\d.]+)", out)
     act = re.search(r"Active assignments:\s*(\d+)", out)
     return (float(bal.group(1)) if bal else None, int(act.group(1)) if act else None, out.strip())
+
+
+def usage_rate() -> float | None:
+    m = re.search(r"Usage rate:\s*([\d.]+)", colab("usage").stdout)
+    return float(m.group(1)) if m else None
 
 
 def release(session: str) -> bool:
@@ -169,9 +180,12 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--session", default="gate1")
     ap.add_argument("--only", default="", help="comma-separated model keys")
     ap.add_argument("--also", default="", help="optional models to add, e.g. glm_ocr")
-    ap.add_argument("--run-deadline-min", type=float, default=75.0, help="the runner starts no new work after this")
-    ap.add_argument("--vm-deadline-min", type=float, default=100.0, help="the VM unassigns itself after this")
+    ap.add_argument("--gpus", default="L4,A100", help="GPU types to ask for, in order; the first free one is used")
+    ap.add_argument("--run-deadline-min", type=float, default=None, help="the runner starts no new work after this")
+    ap.add_argument("--vm-deadline-min", type=float, default=None, help="the VM unassigns itself after this")
     ap.add_argument("--min-balance", type=float, default=15.0, help="refuse to launch under this many compute units")
+    ap.add_argument("--new-attempts", type=int, default=1, help="tries at getting an L4 (each is free until it works)")
+    ap.add_argument("--new-wait-s", type=float, default=150.0, help="pause between those tries")
     args = ap.parse_args(argv)
 
     manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
@@ -183,8 +197,15 @@ def main(argv: list[str] | None = None) -> int:
         if not m.get("gated") and (m["key"] in only if only else (not m.get("optional") or m["key"] in also))
     ]
     extra = (["--only", ",".join(only)] if only else []) + (["--also", ",".join(also)] if also else [])
-    boot = build_boot(manifest, args.run_deadline_min, args.vm_deadline_min, extra)
-    minutes, lines = plan(manifest, selected)
+    gpus = [g for g in args.gpus.split(",") if g]
+    if not gpus or any(g not in GPUS for g in gpus):
+        raise SystemExit(f"--gpus must name some of {sorted(GPUS)}")
+
+    def deadlines(g: str) -> tuple[float, float]:
+        return (args.run_deadline_min or GPUS[g]["run_deadline"], args.vm_deadline_min or GPUS[g]["vm_deadline"])
+
+    boot = build_boot(manifest, *deadlines(gpus[0]), extra)
+    lines = [ln for g in gpus for ln in plan(manifest, selected, g)[1]]
     print(f"Gate 1 plan ({len(manifest['pages'])} unique dev pages, dataset {manifest['dataset']['revision'][:7]}):")
     for name, s in manifest["slices"].items():
         print(f"  slice {name:26s} {s['pages']:3d} pages, baseline mean {100 * s['baseline_mean']:.1f}")
@@ -219,12 +240,31 @@ def main(argv: list[str] | None = None) -> int:
     stuck = False
     t0 = time.monotonic()
     try:
-        r = colab("new", "-s", args.session, "--gpu", "L4", timeout=600)
-        print(r.stdout.strip() or r.stderr.strip(), flush=True)
-        if r.returncode != 0:
-            raise RuntimeError(f"colab new failed (exit {r.returncode})")
+        gpu = ""
+        for attempt in range(1, args.new_attempts + 1):  # "Service Unavailable" means none of that type is free
+            for g in gpus:
+                r = colab("new", "-s", args.session, "--gpu", g, timeout=600)
+                text = " ".join((r.stdout + " " + r.stderr).split())
+                print(f"[new {attempt}/{args.new_attempts} {g}] exit {r.returncode}: {text[-200:]}", flush=True)
+                if r.returncode == 0:
+                    gpu = g
+                    break
+                _, active, _ = usage()
+                if active:  # the request failed here but an assignment exists: release it, do not guess
+                    created = True
+                    raise RuntimeError("colab new failed but an assignment is active")
+            if gpu or attempt == args.new_attempts:
+                break
+            time.sleep(args.new_wait_s)
+        if not gpu:
+            raise RuntimeError(f"no GPU of {gpus} could be assigned")
         created = True
-        wall = 60 * (args.run_deadline_min + 15)
+        t0 = time.monotonic()
+        run_deadline, vm_deadline = deadlines(gpu)
+        boot = build_boot(manifest, run_deadline, vm_deadline, extra)
+        print(f"GATE1-GPU {gpu}: usage rate {usage_rate()} CU/h; runner deadline {run_deadline:.0f} min, "
+              f"VM deadline {vm_deadline:.0f} min", flush=True)  # fmt: skip
+        wall = 60 * (run_deadline + 15)
         finished = False
         with log_path.open("w", encoding="utf-8") as fh:
             proc = subprocess.Popen(

@@ -93,9 +93,9 @@ def assemble(model: str, rows: list[dict], page: dict, variant: str | None) -> s
     return _fenced(rows[0]["output"])  # firered_ocr, glm_ocr: Markdown with HTML tables
 
 
-def load_rows(model: str) -> dict[str, list[dict]]:
+def load_rows(model: str, rows: Path | None = None) -> dict[str, list[dict]]:
     name = f"{model}.converted.jsonl" if model == "granite_docling" else f"{model}.jsonl"
-    path = GATE1 / "gate1" / name
+    path = rows or GATE1 / "gate1" / name
     if not path.exists():
         path = GATE1 / "gate1" / f"{model}.jsonl"
     if not path.exists():
@@ -266,6 +266,8 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--model", required=True, help="one model key of the manifest")
     ap.add_argument("--variant", default=None, help="granite_docling only: doclang_full (default) or doclang_table")
+    ap.add_argument("--rows", type=Path, default=None, help="answers file to score instead of the downloaded one")
+    ap.add_argument("--tag", default=None, help="name of the score folder (default: the model key)")
     ap.add_argument("--workers", type=int, default=1, choices=(1,), help="always 1 on this machine")
     ap.add_argument("--rss-cap-mb", type=float, default=400.0)
     ap.add_argument("--dry-run", action="store_true", help="build the result tree and print the command; no scoring")
@@ -277,7 +279,7 @@ def main(argv: list[str] | None = None) -> int:
         raise SystemExit(f"unknown model {args.model!r}; one of {sorted(models)}")
     want = set(models[args.model]["slices"])
     pages = [p for p in manifest["pages"] if want & set(p["slices"])]
-    tag = args.model + (f"-{args.variant}" if args.variant else "")
+    tag = args.tag or args.model + (f"-{args.variant}" if args.variant else "")
     base = GATE1 / "score" / tag
     base.mkdir(parents=True, exist_ok=True)
 
@@ -288,7 +290,7 @@ def main(argv: list[str] | None = None) -> int:
         print("another gate1_score_local.py is running; one scorer at a time on this Mac")
         return 2
 
-    tree = build_tree(args.model, pages, load_rows(args.model), args.variant, base)
+    tree = build_tree(args.model, pages, load_rows(args.model, args.rows), args.variant, base)
     cmd = harness_command(base, tree["sources"])
     print(f"{tag}: {tree['written']} pages written, {len(tree['unanswered'])} without an answer, "
           f"subsets {sorted(tree['sources'])}")  # fmt: skip
