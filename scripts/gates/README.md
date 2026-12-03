@@ -347,6 +347,11 @@ The `cloudrift` launch (Rohith approved one RTX PRO 6000 rental on 2026-12-03):
 - **Uploads.** Only the boot file (277 KB) and `gate23_cloudrift_boot.sh`, by `scp`. The VM builds everything
   else: NVIDIA driver 595 over an HTTPS mirror, `uv`, a Python 3.12 environment, then the same boot file.
   vLLM is installed by the runner after the driver is up, because `--torch-backend=auto` reads the driver.
+- **A GPU that does not answer.** On the L40S node (first launch, 2026-12-03) the driver built and loaded but
+  the VM had given the card no BAR0 (`NVRM: BAR0 is 0M @ 0x0`). The boot script now asks the kernel to lay
+  the card's bridge out again (PCI remove and rescan) and, if that does not help, reboots once with
+  `pci=realloc`; cron starts the script again and the launcher's log follower reconnects. A boot that fails
+  prints the kernel's messages and the launcher terminates without waiting for archives.
 - **Following the run.** The boot script runs under `nohup`; the launcher follows `gate23.log` with
   `ssh tail -F`, reconnects from the next line when ssh drops, writes every line to `launch_*.log` and prints
   the status, `gpu=` and `GATE23` lines.
@@ -364,6 +369,6 @@ The `cloudrift` launch (Rohith approved one RTX PRO 6000 rental on 2026-12-03):
 - Risks on CloudRift: the driver and kernel steps were last used with vLLM 0.34, not this nightly; PDFium
   draws some pages slightly differently on Linux, which is the same on Colab.
 - Not verified before the first launch: nothing in `gate23_combined.py` had run on a GPU, and the boot script
-  had not run on a VM. 17 tests cover the install retargeting, the model guard, the plan, both boot files,
+  had not run on a VM. 18 tests cover the install retargeting, the model guard, the plan, both boot files,
   the launch locks, the big-card limits, the `rift` output parsers, the pre-flight refusals, the terminate
   loop (failure, interrupt, wall limit, missing id, an instance that will not go) and the log follower.

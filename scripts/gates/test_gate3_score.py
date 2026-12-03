@@ -172,6 +172,7 @@ def test_launch_locks(monkeypatch, capsys, tmp_path):
     script = (tmp_path / "gate23_cloudrift_boot.sh").read_text()
     assert script.startswith("#!/usr/bin/env bash") and "nvidia-driver-595-open" in script
     assert "GATE23-BOOT-END" in script and "GATE23-BOOT-FAILED" in script
+    assert "pci=realloc" in script and "/sys/bus/pci/rescan" in script and "@reboot" in script
     # without the director's flag the cloudrift backend refuses too, before any rift call
     assert launcher.main(["--gates", "gate2", "--backend", "cloudrift", "--launch"]) == 2
     assert "Refusing to launch" in capsys.readouterr().out
@@ -403,6 +404,16 @@ def test_cloudrift_terminates_on_any_failure(monkeypatch, tmp_path, capsys):
     args, boot, script, _ = rig(monkeypatch, tmp_path, fake, lambda: {"finished": True, "ended": True})
     assert launcher.cloudrift_launch(args, boot, script, ["gate2"], {"gate2": 3}) == 3
     assert "MAY STILL BE BILLED" in capsys.readouterr().out and fake.terminates == 45
+
+
+def test_a_failed_boot_pulls_nothing_and_terminates(monkeypatch, tmp_path, capsys):
+    fake = FakeRift()
+    args, boot, script, events = rig(
+        monkeypatch, tmp_path, fake, lambda: {"finished": False, "ended": True, "boot_failed": True}
+    )
+    assert launcher.cloudrift_launch(args, boot, script, ["gate2", "gate3"], {"gate2": 3, "gate3": 3}) == 1
+    assert not any("results.tar.gz" in e for e in events) and events[-1].startswith("ssh:tail -n 40 apt.log")
+    assert fake.instances == [] and "GATE23-TERMINATED True" in capsys.readouterr().out
 
 
 def test_cloudrift_preflight_rents_nothing(monkeypatch, tmp_path, capsys):
