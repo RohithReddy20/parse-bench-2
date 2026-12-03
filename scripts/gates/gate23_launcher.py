@@ -11,7 +11,8 @@ Backends
     colab      one Colab A100: `colab new`, `colab exec` of one boot file, `colab download` of the two result
                archives, and in `finally` `colab stop` until `colab usage` shows no active assignment. The boot
                file also arms a timer on the VM that unassigns the runtime after `--vm-deadline-min`.
-    cloudrift  one CloudRift RTX PRO 6000 (96 GB) on a plain Ubuntu 24.04 image, through the `rift` CLI.
+    cloudrift  one CloudRift RTX PRO 6000 (96 GB), or when none is free one L40S (48 GB, at most
+               `--max-usd-per-hour-l40s`), on a plain Ubuntu 24.04 image, through the `rift` CLI.
                Before renting: `rift instance list` must show no active instance and `rift instance-type list`
                must show a one-GPU RTX PRO 6000 that is free and costs at most `--max-usd-per-hour`; otherwise
                nothing is rented. After renting everything runs inside try/finally: on success, error, Ctrl-C,
@@ -221,7 +222,7 @@ def cloudrift_commands(boot: Path, script: Path, gates: list[str]) -> list[str]:
     pulls = [f"scp -P <port> riftuser@<host>:/content/gate23/{g}_results.tar.gz {GATE_OUT[g]}/" for g in gates]
     return [
         "rift instance list --json                                 # must be empty",
-        "rift instance-type list                                   # a free one-GPU RTX PRO 6000 within the price cap",
+        "rift instance-type list                                   # a free RTX PRO 6000, else L40S, within its cap",
         f"rift instance rent --instance-type <type>.1 --ssh-key {SSH_KEY_NAME} --with-public-ip --name <session> "
         f"--image {CLOUDRIFT_IMAGE}",
         "rift instance inspect <id> --json                         # host and the port mapped to 22",
@@ -423,15 +424,21 @@ def cloudrift_launch(args, boot: Path, script: Path, gates: list[str], want: dic
         return 2
     print("pre-flight: rift instance list shows 0 active instances")
     r = rift("instance-type", "list")
-    rows = [x for x in parse_instance_types(r.stdout) if "rtx pro 6000" in x["brand"].lower()]
+    choices = (("RTX PRO 6000", args.max_usd_per_hour), ("L40S", args.max_usd_per_hour_l40s))  # in this order
+    rows = [x for x in parse_instance_types(r.stdout) if any(g.lower() in x["brand"].lower() for g, _ in choices)]
     for x in rows:
         print(f"  {x['name']}: {x['available']} free, {x['cents'] / max(1, x['variants']) / 100:.2f} USD/h per GPU")
-    pick = pick_instance_type(rows, args.max_usd_per_hour)
+    pick = None
+    for gpu, cap in choices:
+        pick = pick_instance_type(rows, cap, gpu)
+        if pick:
+            pick["gpu"] = gpu
+            break
     if pick is None:
-        print(f"refusing to rent: no one-GPU RTX PRO 6000 is free at or under {args.max_usd_per_hour:.2f} USD/h "
-              f"({len(rows)} type(s) listed). Nothing was rented.")  # fmt: skip
+        print("refusing to rent: no one-GPU " + " or ".join(f"{g} at or under {c:.2f} USD/h" for g, c in choices)
+              + f" is free ({len(rows)} type(s) listed). Nothing was rented.")  # fmt: skip
         return 2
-    print(f"pre-flight: {pick['type']} at {pick['usd']:.2f} USD/h ({pick['available']} free); ceiling "
+    print(f"pre-flight: {pick['gpu']}, {pick['type']} at {pick['usd']:.2f} USD/h ({pick['available']} free); ceiling "
           f"{args.vm_deadline_min / 60 * pick['usd']:.2f} USD", flush=True)  # fmt: skip
 
     def interrupted(signum, _frame):
@@ -567,7 +574,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--min-balance", type=float, default=20.0, help="refuse to launch under this many compute units")
     ap.add_argument("--new-attempts", type=int, default=4, help="tries at getting an A100")
     ap.add_argument("--new-wait-s", type=float, default=150.0, help="pause between those tries")
-    ap.add_argument("--max-usd-per-hour", type=float, default=2.50, help="cloudrift: the most one GPU may cost")
+    ap.add_argument("--max-usd-per-hour", type=float, default=2.50, help="cloudrift: the most an RTX PRO 6000 may cost")
+    ap.add_argument("--max-usd-per-hour-l40s", type=float, default=1.00,
+                    help="cloudrift: the most an L40S may cost (taken only when no RTX PRO 6000 is free)")  # fmt: skip
     args = ap.parse_args(argv)
     gates = [g.strip() for g in args.gates.split(",") if g.strip()]
     if not gates or set(gates) - {"gate2", "gate3"}:

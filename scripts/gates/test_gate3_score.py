@@ -355,7 +355,8 @@ def rig(monkeypatch, tmp_path, fake, follow):
     monkeypatch.setattr(launcher, "ssh_run", ssh_run)
     monkeypatch.setattr(launcher, "scp", scp)
     monkeypatch.setattr(launcher, "follow_log", follow_log)
-    args = types.SimpleNamespace(session="gate23", run_deadline_min=60.0, vm_deadline_min=75.0, max_usd_per_hour=2.5)
+    args = types.SimpleNamespace(session="gate23", run_deadline_min=60.0, vm_deadline_min=75.0, max_usd_per_hour=2.5,
+                                 max_usd_per_hour_l40s=1.0)  # fmt: skip
     boot, script = tmp_path / "gate23_boot_cloudrift.py", tmp_path / "gate23_cloudrift_boot.sh"
     return args, boot, script, events
 
@@ -418,6 +419,34 @@ def test_cloudrift_preflight_rents_nothing(monkeypatch, tmp_path, capsys):
     args.max_usd_per_hour = 2.5
     assert launcher.cloudrift_launch(args, boot, script, ["gate2"], {"gate2": 3}) == 2
     assert not any(c[:2] == ("instance", "rent") for c in fake.calls) and fake.terminates == 0
+
+
+def test_l40s_is_taken_only_when_no_rtx_pro_6000_is_free(monkeypatch, tmp_path, capsys):
+    l40s = " l40s-24c-kn                 L40S                   NVIDIA        8         2          520\n"
+    done = {"finished": True, "ended": True, "boot_failed": False}
+    for table, cap, want in (
+        (TYPES + l40s, 1.0, "rtxpro6000-11-50-500-1l.1"),  # both free: the RTX PRO 6000
+        (TYPES.replace("  2          1072", "  0          1072").replace("  1          420", "  0          420")
+         .replace("  5          900", "  0          900") + l40s, 1.0, "l40s-24c-kn.1"),
+        (l40s, 0.5, None),  # 0.65 USD/h is over this cap
+        (l40s.replace("  2  ", "  0  "), 1.0, None),
+    ):  # fmt: skip
+        fake = FakeRift()
+        real = fake.rift
+        fake.rift = lambda *a, timeout=120, real=real, table=table: (
+            launcher.subprocess.CompletedProcess(a, 0, table, "") if a[:2] == ("instance-type", "list") else real(*a)
+        )
+        args, boot, script, _ = rig(monkeypatch, tmp_path, fake, lambda: done)
+        args.max_usd_per_hour_l40s = cap
+        rc = launcher.cloudrift_launch(args, boot, script, ["gate2"], {"gate2": 3})
+        out = capsys.readouterr().out
+        rent = [c for c in fake.calls if c[:2] == ("instance", "rent")]
+        if want is None:
+            assert rc == 2 and not rent and "Nothing was rented" in out
+        else:
+            assert rc == 0 and rent[0][rent[0].index("--instance-type") + 1] == want and fake.instances == []
+            gpu = "L40S" if want.startswith("l40s") else "RTX PRO 6000"
+            assert f"pre-flight: {gpu}, {want} at" in out
 
 
 def test_terminate_waits_out_a_failing_list_call(monkeypatch):

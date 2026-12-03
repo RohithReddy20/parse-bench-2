@@ -336,7 +336,9 @@ The `cloudrift` launch (Rohith approved one RTX PRO 6000 rental on 2026-12-03):
 - **Before renting.** `rift instance list --json` must show no active instance. `rift instance-type list` must
   show an RTX PRO 6000 type with at least one free and a per-GPU price at or under `--max-usd-per-hour`
   (default 2.50; the listed price is for the largest variant, so it is divided by the variant count). The
-  cheapest such type is rented as `<name>.1`. If none qualifies the launcher stops and nothing is rented.
+  cheapest such type is rented as `<name>.1`. When no RTX PRO 6000 qualifies, an L40S (48 GB) at or under
+  `--max-usd-per-hour-l40s` (default 1.00) is taken instead; it runs with the A100 limits. If neither
+  qualifies the launcher stops and nothing is rented.
 - **The rental.** `rift instance rent` with SSH key `fable90` and the Ubuntu 24.04 cloud image. From the rent
   call on, everything is inside `try/finally`: on success, an error, Ctrl-C, SIGTERM, SIGHUP or the
   `--vm-deadline-min` wall limit, `rift instance terminate -y` is repeated until `rift instance list` shows
@@ -362,6 +364,6 @@ The `cloudrift` launch (Rohith approved one RTX PRO 6000 rental on 2026-12-03):
 - Risks on CloudRift: the driver and kernel steps were last used with vLLM 0.34, not this nightly; PDFium
   draws some pages slightly differently on Linux, which is the same on Colab.
 - Not verified before the first launch: nothing in `gate23_combined.py` had run on a GPU, and the boot script
-  had not run on a VM. 16 tests cover the install retargeting, the model guard, the plan, both boot files,
+  had not run on a VM. 17 tests cover the install retargeting, the model guard, the plan, both boot files,
   the launch locks, the big-card limits, the `rift` output parsers, the pre-flight refusals, the terminate
   loop (failure, interrupt, wall limit, missing id, an instance that will not go) and the log follower.
