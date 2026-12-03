@@ -1,0 +1,37 @@
+scripts/gates/gate23_launcher.py
+  s_5493072764607a::t_a2e5548f2ca3b4 123-125,155-156
+  s_5493072764607a::t_a38ebe9d93b170 178
+  s_5493072764607a::t_04b17d81f25a3c 1-122,126-154,157-177,179-358
+scripts/gates/README.md
+  s_5493072764607a::t_a38ebe9d93b170 5-7,288-307,309-343
+  s_5493072764607a::t_af551caeec2699 267-269
+  s_5493072764607a::t_cdec456ef4428e 4,212-264,266,270-287
+  s_5493072764607a::t_2337b4bda6395a 265,308,344
+scripts/gates/test_gate3_score.py
+  s_5493072764607a::t_a2e5548f2ca3b4 66-68
+  s_5493072764607a::t_9e0a76549c6f11 1-65,69-174
+scripts/gates/gate3_score_local.py
+  s_5493072764607a::t_6ffcda25293ceb 1-4,6-105,109-250,254-273,278-352
+  s_5493072764607a::t_a2e5548f2ca3b4 106-108,251-253
+  s_5493072764607a::t_9c0e0fc4a53754 274-276
+  s_5493072764607a::t_ca43429c344bb6 5,277
+scripts/gates/gate23_combined.py
+  s_5493072764607a::t_a2e5548f2ca3b4 42-44,218-220
+  s_5493072764607a::t_9851abeacd6c8f 1-41,45-217,221-226
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "c38aa232c8eb92f50d0f01b027406b9569cf0129",
+  "prompts": {},
+  "sessions": {
+    "s_5493072764607a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "40c1d991-958b-4294-ac5f-7c252501dade",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Rohith <rohithreddyrohi18@gmail.com>"
+    }
+  }
+}
