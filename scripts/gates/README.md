@@ -121,6 +121,7 @@ Not launched. `gate2_launcher.py` is a dry run; `--launch` refuses unless `--aud
 | `gate2_chart_tools.py`, `test_gate2_chart_tools.py` | Mac (tests) and VM | The model's tools, the primed image, the overlay, the verifier, the fallback ensemble, the loop stopper, the sandbox worker; 16 tests |
 | `gate2_colab_a100.py`, `test_gate2_runner.py` | Colab VM only (tests on the Mac) | Environment, weights, crops, one `vllm serve`, the episodes; 6 tests of its GPU-free parts |
 | `gate2_launcher.py` | Mac (text only) | Dry run; with `--launch --audit-ok`: rent an A100, run, download, release in `finally` |
+| `gate2_score_local.py`, `test_gate2_score.py` | Mac, one scorer worker | Merges the new tables into the page Markdown and scores one variant per call; 6 tests |
 
 ### Pages (dev fold only)
 
@@ -182,12 +183,27 @@ the axis reading of its own pixel to 1% of the axis range; every legend entry fo
 overlay check turn agrees. The fallback (5 ruler-primed reads, per-cell MAD-filtered median) runs for every
 chart, so the scorer can report it alone.
 
-### Not verified, not built
+### Not verified
 
 - Nothing in `gate2_colab_a100.py` has run on a GPU. The Inkling tool-call format, the streamed field names
   and structured output with this model are untested.
 - The sandbox is not a security boundary: `unshare -n` when the VM allows it, sockets disabled in the worker,
   a timeout per call. The code it runs comes from our own model.
 - Tesseract words for raster crops are optional (apt on the VM); without them the model reads the ticks itself.
-- `gate2_score_local.py` is not written: merging accepted tables into the page Markdown and scoring
-  `chart_next` against the baseline comes after the audit.
+
+### Scoring (after the run)
+
+`uv run python scripts/gates/gate2_score_local.py --variant <name>`, one variant per call, then `--report`.
+
+- Variants: `baseline`, `roundtrip`, `hybrid` (the measured table when the episode was accepted, else the
+  fallback read), `fallback_only`, `measured_only` (accepted pages only; every other page unchanged).
+- A page takes new tables only when every one of its chart crops has one; otherwise it keeps the baseline
+  Markdown. New tables replace the page's `<table>` blocks one for one when the counts match, else they all go
+  where the first one was. Appending instead would score the better of the old and the new table.
+- Same protections as the Gate 1 scorer: one worker, `os.cpu_count` patched to 1, a 400 MB watchdog, a lock.
+- Checked on the Mac, 68 pages, 6 s and 181 MB per run: `baseline` reproduces the recorded baseline on every
+  page (largest difference 0.000000); `roundtrip` (100 baseline tables parsed and written back) scores the
+  same; synthetic fallback rows built from the baseline tables score 79.48 against 79.49.
+- `--report` prints the per-stratum means and deltas of every scored variant, the accepted crops per stratum
+  and the hybrid verdict (go: targeted +4.5 or more, at most 4 pages down by more than 0.02, control drop of
+  at most 1.0, 50% of the targeted 2D crops accepted; kill: under +2.0).
