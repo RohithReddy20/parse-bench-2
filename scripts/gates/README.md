@@ -1,7 +1,7 @@
 # open91 gates
 
-Gate 0 is done; results are in `docs/results/2026-12-03-gate0-readiness.md`. Gate 1 passed its audit and is
-launched with `gate1_launcher.py --launch` (first free GPU of L4, then A100). Gate 2 is built and **not launched**:
+Gate 0 is done; results are in `docs/results/2026-12-03-gate0-readiness.md`. Gate 1 is done (run on a Colab L4, every
+model a KILL); results are in `docs/results/2026-12-03-gate1-bakeoff.md`. Gate 2 is built and **not launched**:
 its audit notes are the last section of this file.
 
 ## Files
@@ -103,8 +103,8 @@ Local, one model per call: `uv run python scripts/gates/gate1_score_local.py --m
 - `--max_workers 1` is not enough on its own: the harness sets its per-document table fan-out from
   `os.cpu_count()`, which is 8 here. The scorer runs the harness with `os.cpu_count` patched to 1.
 - That leaves two processes (the harness and its one worker). Importing the harness takes 162 MB per
-  process (measured, import only). A watchdog kills the run if either passes 400 MB. The scoring run itself
-  has not been executed in this task.
+  process (measured, import only). A watchdog kills the run if either passes 400 MB. Measured over the
+  Gate 1 scoring runs: 182 to 227 MB in one process.
 
 ## Not verified here
 
