@@ -1,0 +1,24 @@
+scripts/gates/README.md
+  s_5493072764607a::t_d1c0a17bc98b4f 106-107
+  s_5493072764607a::t_406d1755e1ebd8 3-4
+docs/results/2026-12-03-gate1-bakeoff.md
+  s_5493072764607a::t_0bd3e1f4422aee 1-3,48-51
+  s_5493072764607a::t_b2099745376907 4-25,27-47,52-86
+  s_5493072764607a::t_469a652c4c2a4a 26
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "8018e4d0bc9cb6b2c9a5e491d42106375f2dcc90",
+  "prompts": {},
+  "sessions": {
+    "s_5493072764607a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "40c1d991-958b-4294-ac5f-7c252501dade",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Rohith <rohithreddyrohi18@gmail.com>"
+    }
+  }
+}
