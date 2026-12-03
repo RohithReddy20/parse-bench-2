@@ -1,0 +1,29 @@
+scripts/gates/README.md
+  s_5493072764607a::t_54e7a5d3cd9407 332-359,362-367
+scripts/gates/gate23_launcher.py
+  s_5493072764607a::t_c16cada9031e6f 14-22,35,63,92-96,98,111-115,117-130,132,135-152,154-162,164-169,171-174,220,223-226,230-231,233-234,238-370,376-531,534-556,570,613,615-619,621,709
+  s_5493072764607a::t_1ddb02d84eeb8e 131,133-134,371-375,532-533
+scripts/gates/test_gate3_score.py
+  s_5493072764607a::t_69aca9dedd9bcd 375-376
+  s_5493072764607a::t_1ddb02d84eeb8e 2,8,164,172-181,184-212,219-263,270-316,318-374,377-462
+  s_5493072764607a::t_0f0e667a5ef416 156-157,213-218,264-269
+  s_5493072764607a::t_b3ce0bd936545f 317
+scripts/gates/gate23_combined.py
+  s_5493072764607a::t_ea7f70eac29791 17-18,38-39,52-78,136-142
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "ef6e73c099bc57cd444f575fa43efb845bb745c6",
+  "prompts": {},
+  "sessions": {
+    "s_5493072764607a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "40c1d991-958b-4294-ac5f-7c252501dade",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Rohith <rohithreddyrohi18@gmail.com>"
+    }
+  }
+}
