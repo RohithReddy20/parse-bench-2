@@ -1,0 +1,26 @@
+scripts/gates/README.md
+  s_5493072764607a::t_c129ea7c90ff7b 350-354,372
+scripts/gates/gate23_launcher.py
+  s_5493072764607a::t_bbd9436388b7e8 119,125-127,129-130,132-137,139-194,197-203,558
+  s_5493072764607a::t_0d1fe5f3088c0c 195-196
+  s_5493072764607a::t_c129ea7c90ff7b 443,549,553
+scripts/gates/test_gate3_score.py
+  s_5493072764607a::t_c129ea7c90ff7b 175,409-416
+  s_5493072764607a::t_63b283d0af4df8 417-418
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "51c5499da463a0f01d93bb371d05f5fb5b503477",
+  "prompts": {},
+  "sessions": {
+    "s_5493072764607a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "40c1d991-958b-4294-ac5f-7c252501dade",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Rohith <rohithreddyrohi18@gmail.com>"
+    }
+  }
+}
