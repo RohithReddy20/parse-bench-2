@@ -1,0 +1,36 @@
+scripts/gates/test_gate3_runner.py
+  s_5493072764607a::t_c64c6c82a1c3ed 1-218
+scripts/gates/gate3_render_table.py
+  s_5493072764607a::t_c1841f00d1f062 520-522,535-537
+  s_5493072764607a::t_da1be580a4e748 1-519,523-534,538-563
+scripts/gates/gate3_manifest.json
+  s_5493072764607a::t_4b4df3a0113e22 1-5588
+scripts/gates/gate3_colab_a100.py
+  s_5493072764607a::t_5cab551ecc0fb0 342-345
+  s_5493072764607a::t_a5e4cf07fcf72a 1-225,229-341,346-703,707-712
+  s_5493072764607a::t_c1841f00d1f062 226-228,704-706
+scripts/gates/gate3_build_manifest.py
+  s_5493072764607a::t_17416b951221ab 1-246,249-426,428-438
+  s_5493072764607a::t_5cab551ecc0fb0 247-248,427
+scripts/gates/test_gate3_render_table.py
+  s_5493072764607a::t_0a17f27af76ef9 1-115,123-196
+  s_5493072764607a::t_c1841f00d1f062 116-122
+scripts/gates/gate3_launcher.py
+  s_5493072764607a::t_92ac3583a72c11 1-235
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "6d6c773257a9afdc35a4aafeb4e1d0b8e4d4dc19",
+  "prompts": {},
+  "sessions": {
+    "s_5493072764607a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "40c1d991-958b-4294-ac5f-7c252501dade",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Rohith <rohithreddyrohi18@gmail.com>"
+    }
+  }
+}
