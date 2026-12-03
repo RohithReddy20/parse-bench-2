@@ -1,8 +1,10 @@
 # open91 gates
 
 Gate 0 is done; results are in `docs/results/2026-12-03-gate0-readiness.md`. Gate 1 is done (run on a Colab L4, every
-model a KILL); results are in `docs/results/2026-12-03-gate1-bakeoff.md`. Gate 2 is built and **not launched**:
-its audit notes are the last section of this file.
+model a KILL); results are in `docs/results/2026-12-03-gate1-bakeoff.md`. Gate 2 passed its audit and is
+launched with `gate2_launcher.py --launch --audit-ok` (Colab A100 only). Gate 3 passed its audit and is **not launched**.
+No A100 was assigned on 2026-12-03 (six requests refused). `gate23_launcher.py` runs both gates on one server;
+its notes are the last section of this file.
 
 ## Files
 
@@ -207,3 +209,136 @@ chart, so the scorer can report it alone.
 - `--report` prints the per-stratum means and deltas of every scored variant, the accepted crops per stratum
   and the hybrid verdict (go: targeted +4.5 or more, at most 4 pages down by more than 0.02, control drop of
   at most 1.0, 50% of the targeted 2D crops accepted; kill: under +2.0).
+
+## Gate 3 (tables: render-back ranker and frozen-body header rewrite): audit before launch
+
+Not launched. `gate3_launcher.py` is a dry run; `--launch` refuses unless `--audit-ok` is also given.
+
+### Files
+
+| File | Runs on | What it does |
+|---|---|---|
+| `gate3_render_table.py`, `test_gate3_render_table.py` | Mac and VM | HTML table to PNG with Pillow only: grid lines, grey bold header, open merges, wrapped text, hatched holes for uneven rows; 13 tests on the pixels |
+| `gate3_build_manifest.py` → `gate3_manifest.json` | Mac, one process, 84 MB | Slice A and slice B pages, crop boxes, hashes of the candidate tables; `vm_payload` builds what the VM gets |
+| `gate3_colab_a100.py`, `test_gate3_runner.py` | Colab VM only (pure parts tested on the Mac, 14 tests) | Ranker in both orders; header rewrite, deterministic checker, ranker rollback |
+| `gate3_launcher.py` | Mac (text only) | Dry run by default; A100 only; same teardown as Gate 2 |
+
+### Pages (dev fold only)
+
+| Slice | Pages | Jobs | Baseline mean |
+|---|---:|---:|---:|
+| A: scanned complex headers, ours against `granite-vision-5.0-4b` (Gate 1 answers) | 82 | 82 rank units (75 single tables, 7 whole pages) | 74.75 |
+| B targets: born-digital pages with the largest header loss | 40 | 104 tables | 72.71 |
+| B controls: born-digital pages at 0.95 or more (seed 42) | 40 | 62 tables | 99.08 |
+
+- Slice A needs no new reading: both candidates exist. The ceiling is known from Gate 1: 88.57 with a perfect
+  choice per page, against 74.75 (ours) and 76.79 (always the other reading).
+- Slice B targets are chosen with the scorer's own event labels for our baseline run (header loss = (1 - score)
+  x the weighted share of header events), among pages whose body tokens are at least 90% in the text layer.
+  274 born-digital dev pages under 0.95 have a header event; their header loss adds up to 1.0 point of the
+  dev table mean (1,398 pages). That is the most this rewrite can return on dev tables.
+- 7 of the 40 targets carry a no-reference trigger of Gate 0B (uneven rows, flat header, side by side,
+  repeated header). The other 33 were found through the score only: a production trigger for them does not
+  exist yet.
+- Crop boxes of slice B: where the table's own words sit in the text layer, joined with the Heron table box
+  they overlap (110 tables); the Heron box by order (23); the whole page (33).
+- Scores and event labels stay in the manifest. The VM payload holds ids, boxes and our own HTML tables.
+
+### What the model is asked
+
+- **Ranker** (`RANK_PROMPT`): the crop, then the two candidates drawn by `gate3_render_table.py`, labelled
+  Candidate 1 and Candidate 2. JSON answer: problems of each and `better` = 1, 2 or same. Asked twice with the
+  candidates swapped. A candidate is chosen only when both answers name it; anything else keeps the baseline.
+- **Header rewrite** (`TREE_PROMPT`): the crop and our table as rows of text. JSON answer: how many of our
+  leading rows are header rows, the new header rows (text, colspan, rowspan), and rows where the header is
+  printed again.
+- **Checker** (`check_header_tree`, no model). The answer is dropped unless: every header row covers exactly
+  the body's columns; no header word is new (it must be in our header or in the crop's text layer); no word of
+  our header is gone; every label's words sit over the columns it is given (column x-ranges from the body
+  words in the text layer); a split is only at a row that repeats the header. The body rows are copied byte
+  for byte under the new header.
+- **Rollback**: a rewrite that passes the checker and changes something goes to the ranker against our
+  original table. It is kept only if both orders prefer it.
+
+### Checked on the Mac without a model
+
+- Tests: 40 for Gate 3 and the combined run (78 with the earlier gates), `ruff` clean.
+- The checker fed each of the 166 slice B tables its own header: 55 of 62 control tables pass, 5 cannot be
+  checked (no body column could be located in the text layer), 1 is rejected on position (a false reject) and
+  1 on header width. Of the 104 target tables 68 pass and 23 cannot be checked; 6 are rejected on position and
+  5 on header width, which are header faults of ours, and 3 on other shape grounds.
+- 28 of the 166 tables cannot be position-checked, so no rewrite of them can be accepted in this design.
+- Dry run: boot file 267 KB (Gate 2: 47 KB), compiles; 82 rank units and 166 header tables.
+
+### Estimate (unmeasured planning numbers)
+
+About 330 ranking answers and 166 header answers, 0.30M output tokens: 6 minutes of inference after a
+9-minute boot, about 15 minutes and 1.5 compute units at an assumed 6 CU/h. Deadlines: runner 40 minutes,
+VM dead-man 60.
+
+### Not verified, and the risks
+
+- Nothing in `gate3_colab_a100.py` below the `# ---- VM` line has run. It shares Gate 2's unverified points:
+  the vLLM nightly on Colab's driver, Inkling-2-Mini in 40 GB, the reasoning-effort request shape.
+- The boot file is six times Gate 2's. `colab exec -f` has not been tried with a file this large.
+- Fonts on the VM: DejaVu and Noto CJK are installed with apt; if that fails, Liberation or Pillow's built-in
+  font is used and non-Latin cells are drawn as boxes.
+- Image cost: every ranking request carries three images (crop at 1,600 px, two drawings up to 1,400 px wide).
+  The token cost of images for this model is not known here.
+
+### Scoring (after the run, on the Mac)
+
+`uv run python scripts/gates/gate3_score_local.py --variant <name>`, one variant per call, then `--report`.
+
+| Variant | Pages | What changes |
+|---|---:|---|
+| `baseline` | 162 | nothing: must reproduce the recorded baseline |
+| `ranker` | 82 (slice A) | a unit takes the granite-vision reading only where both ranker orders chose it |
+| `always_b` | 82 (slice A) | every unit takes the granite-vision reading |
+| `header` | 80 (slice B) | a table is replaced by its accepted rewrite |
+| `header_no_rollback` | 80 (slice B) | as `header`, plus the rewrites the ranker rolled back |
+
+- A table-by-table unit replaces the page's table of the same index; a whole-page unit replaces all of the
+  page's tables where the first one was. The rest of the page Markdown is kept.
+- `--report`: per-group means and deltas (slice A, slice B targets, slice B controls), the ranker's choices and
+  the header statuses, the slice A verdict on Gate 1's lines for that slice (go 81, kill 78), the better
+  reading per page (from `baseline` and `always_b`), how often the ranker took the better one, and whether
+  the slice B controls stay within 1.0 point. No go / kill line was set for slice B.
+- Same protections as the other scorers: one worker, `os.cpu_count` patched to 1, a 400 MB watchdog, a lock.
+- Checked on the Mac: 7 tests on the page assembly and the tables; `--dry-run` builds the result trees for
+  `baseline` (162 pages) and `always_b` (82 pages) at 31 to 34 MB. **The scoring harness itself was not run
+  for Gate 3**: its two processes together take about 370 MB, over the 300 MB limit of this task. The
+  `baseline` variant is the first thing to run once that is allowed (about a minute).
+
+## Gates 2 and 3 on one server (`gate23_combined.py`, `gate23_launcher.py`)
+
+Both gates use the same model and serving flags, so one install, one 20 GB download and one `vllm serve` can
+feed both. `gate23_combined.py` orders the steps of the two runners and adds nothing of its own to them:
+
+1. the runner's libraries; then side by side the vLLM install, the weights, and one thread that prepares the
+   Gate 2 chart crops and then the Gate 3 table crops (PDFium is not thread-safe);
+2. `vllm serve` and the request-shape probe, once;
+3. Gate 2, with at most 30 minutes of inference when Gate 3 follows; then Gate 3 on the same server;
+4. each gate's results packed as its own runner packs them (`gate2_results.tar.gz`, `gate3_results.tar.gz`),
+   so `gate2_score_local.py` and `gate3_score_local.py` read them unchanged.
+
+A gate that fails does not stop the other. `--gates gate2` or `--gates gate3` runs one gate alone.
+
+`uv run python scripts/gates/gate23_launcher.py [--backend colab|cloudrift]` is a dry run.
+
+| Backend | GPU | Estimate (unmeasured) | Launch |
+|---|---|---|---|
+| `colab` | one A100 (40 GB) | 9 min boot + 14 + 6 min = 30 min, about 3.0 CU at an assumed 6 CU/h (39 min run apart) | `--launch --audit-ok`; same pre-flight, dead-man and `finally` release as the Gate 2 launcher |
+| `cloudrift` | one RTX PRO 6000 (96 GB) | 16 min boot + 14 + 6 min = 37 min, about 1.3 USD at an assumed 2.10 USD/h | none: dry run only |
+
+- The `cloudrift` backend writes the boot file and `gate23_cloudrift_boot.sh` (NVIDIA driver, `uv`, a virtual
+  environment, then the same boot file) and prints the `rift` / `scp` / `ssh` steps. `--launch` refuses even
+  with `--audit-ok`: renting needs Rohith's explicit OK, and no rent, ssh or terminate call is in the file.
+- In a virtual environment the combined runner sends the installs to that environment (`uv pip install
+  --python ...` in place of `--system`).
+- On CloudRift a 96 GB card removes Gate 2's main risk (the 20 GB model in 40 GB). Its own risks: the driver
+  and kernel steps were last used with vLLM 0.34, not this nightly; powering the VM off does not end the
+  rental, only `rift instance terminate` does; PDFium draws some pages slightly differently on Linux, which
+  is the same on Colab.
+- Not verified: nothing in `gate23_combined.py` has run on a GPU, and the boot script has not run on a VM.
+  6 tests cover the install retargeting, the model guard, the plan, both boot files and the launch locks.
