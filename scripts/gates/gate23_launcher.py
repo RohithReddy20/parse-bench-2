@@ -161,7 +161,9 @@ if [ ! -f "$HOME/gate23_rebooted" ]; then
   say "driver install started"
   curl -LsSf https://astral.sh/uv/install.sh | sh > "$HOME/uv.log" 2>&1 || fail "uv install"
   uv venv "$HOME/g23" --python 3.12 >> "$HOME/uv.log" 2>&1 || fail "venv"
-  uv pip install --python "$HOME/g23/bin/python" -q pip ninja uv >> "$HOME/uv.log" 2>&1 || fail "venv tools"
+  # The runner imports Pillow and the rest at start, before its own install step: a new venv has none of them.
+  uv pip install --python "$HOME/g23/bin/python" -q pip ninja uv \
+    httpx pillow numpy pypdfium2 huggingface_hub pytesseract >> "$HOME/uv.log" 2>&1 || fail "venv tools"
   say "environment ready, waiting for the driver"
   wait $APT_PID
   grep -q DRIVER_INSTALLED "$HOME/apt.log" || { tail -n 40 "$HOME/apt.log"; fail "driver packages"; }
