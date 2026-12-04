@@ -498,11 +498,23 @@ def host_main(argv: list[str]) -> int:
     ap.add_argument("--workers", type=int, default=0, help="plan/write workers (0: from the CPUs and RAM)")
     args = ap.parse_args(argv)
 
+    from huggingface_hub import snapshot_download
+
+    from docparse.fixes.layout import ocria_code_dir
     from docparse.models.cache import Cache
     from docparse.models.manifest import read_manifest
     from evalkit import paths
     from evalkit.external import omni_parse_bench as opb
     from serve.run_manifest import import_results, run_manifest
+
+    code_dir = ocria_code_dir()
+    if not (code_dir / "ocria_grounding" / "layout.py").exists():
+        snapshot_download(
+            MODELS["OCRia-1"].repo,
+            revision=code_dir.name,
+            allow_patterns=["ocria_grounding/**"],
+            local_dir=str(code_dir),
+        )
 
     deadline = time.monotonic() + 60 * args.run_deadline_min
     sel = _selection_args(args)
@@ -989,16 +1001,16 @@ class CloudRiftTarget:
         with self.log.open("a", encoding="utf-8") as fh:
             while time.monotonic() - t0 < self.wall_s:
                 r = self.ssh(f"tail -n +{lines + 1} opb/opb.log", timeout=60)
-                for line in r.stdout.splitlines(keepends=True) if r.returncode == 0 else []:
-                    if not line.endswith("\n"):
-                        break
-                    lines += 1
-                    fh.write(line)
-                    if any(k in line for k in SHOWN):
-                        print(line.rstrip()[:400], flush=True)
-                    finished = finished or "OPB-FINISHED" in line
-                    if "OPB-BOOT-END" in line:
-                        return finished
+                if r.returncode == 0 and r.stdout:
+                    for raw in r.stdout.split("\n")[:-1]:  # newline-terminated only; do not split on tqdm '\r'
+                        lines += 1
+                        line = raw.rsplit("\r", 1)[-1] + "\n"
+                        fh.write(line)
+                        if any(k in line for k in SHOWN):
+                            print(line.rstrip()[:400], flush=True)
+                        finished = finished or "OPB-FINISHED" in line
+                        if "OPB-BOOT-END" in line:
+                            return finished
                 fh.flush()
                 self.sleep(20)
         raise TimeoutError(f"the remote run passed the {self.wall_s / 60:.0f} min wall limit")
