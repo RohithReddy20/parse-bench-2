@@ -12,17 +12,23 @@ The project started from OCRia-1 (LlamaIndex's open 4B document model, 85.24 on 
 
 ## Results
 
-Final config: [`configs/mixed_v5.yaml`](configs/mixed_v5.yaml), commit `69b519a`, written up in
-[`docs/results/2026-11-29-mixed-v5.md`](docs/results/2026-11-29-mixed-v5.md). On 2026-11-30 the benchmark-fit rules
-an audit found were removed from the code ([list](#removed-after-the-audit)); the scores below are those of `69b519a`,
-and the code has not been re-scored since.
+Final config: [`configs/open90_v6.yaml`](configs/open90_v6.yaml), branch `open90-v6`, scored on 2026-12-02 and
+written up in [`docs/results/2026-12-02-open90-v6-colab-results.md`](docs/results/2026-12-02-open90-v6-colab-results.md).
+It is mixed_v5 after the audit: the benchmark-fit rules the audit found are out of the code
+([list](#removed-after-the-audit)), every form rewrite was run again with the corrected prompt, and two audited CPU
+changes were added (header cells printed over several lines, a row for every drawn year of a line chart).
 
-| Benchmark | OCRia-1 alone | docparse v2 (mixed_v5) |
-|---|---:|---:|
-| ParseBench 2, all 4,317 cases | 85.24 | **89.48** |
-| ParseBench 2, held-out check fold (905 cases, split by source document) | 85.34 | **88.95** |
-| RealDocBench, 581 real forms (field values found, loose) | 91.21 | **94.42** |
-| olmOCR-bench, 1,403 pages (headers and footers removed) | 83.67 | **84.98** |
+| Benchmark | OCRia-1 alone | mixed_v5 (`69b519a`, before the audit) | **open90_v6 (after the audit)** |
+|---|---:|---:|---:|
+| ParseBench 2, all 4,317 cases | 85.24 | 89.48 | **89.45** |
+| ParseBench 2, development fold (3,412 cases) | | | **89.55** |
+| ParseBench 2, held-out check fold (905 cases, split by source document) | 85.34 | 88.95 | **89.02** |
+| RealDocBench, 581 real forms (field values found, loose) | 91.21 | 94.42 | not re-run |
+| olmOCR-bench, 1,403 pages (headers and footers removed) | 83.67 | 84.98 | not re-run |
+
+**open90_v6 is the score of the code as it stands.** On the held-out check fold it is above the pre-audit mixed_v5
+(89.02 against 88.95) without the removed rules; on all cases it is 0.03 below (89.45 against 89.48). The two
+outside benchmarks were last run for mixed_v5 and have not been run on the post-audit code.
 
 **These are self-run scores, not an official leaderboard submission.** ParseBench 2 is scored with the harness's own
 scorer at pinned versions of the harness, dataset and published outputs (see [Evaluation](#evaluation-method)). The
@@ -35,25 +41,28 @@ are as published.
 
 ### Per dimension
 
-| Dimension | OCRia-1, all cases | mixed_v5, all cases | OCRia-1, check | mixed_v5, check | Claude Opus 5.5 (board) | LlamaParse Agentic Plus (board) |
-|---|---:|---:|---:|---:|---:|---:|
-| Text | 87.87 | 88.53 | 88.63 | 90.26 | 92.62 | 90.26 |
-| Formatting | 91.58 | 92.83 | 91.23 | 92.91 | 89.37 | 93.59 |
-| Tables | 86.28 | 90.08 | 90.05 | 90.73 | 94.20 | 94.72 |
-| Charts | 77.66 | 88.30 | 78.53 | 86.04 | 74.24 | 92.65 |
-| Layout | 85.96 | 90.56 | 81.51 | 86.75 | 89.17 | 88.23 |
-| Forms | 82.10 | 86.58 | 82.10 | 87.04 | 83.18 | 86.24 |
-| **Overall** | **85.24** | **89.48** | **85.34** | **88.95** | **87.13** | **90.95** |
+| Dimension | OCRia-1, all | mixed_v5, all | **open90_v6, all** | OCRia-1, check | mixed_v5, check | **open90_v6, check** | Claude Opus 5.5 (board) | LlamaParse Agentic Plus (board) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Text | 87.87 | 88.53 | 88.59 | 88.63 | 90.26 | 90.26 | 92.62 | 90.26 |
+| Formatting | 91.58 | 92.83 | 92.83 | 91.23 | 92.91 | 92.91 | 89.37 | 93.59 |
+| Tables | 86.28 | 90.08 | 90.01 | 90.05 | 90.73 | 90.85 | 94.20 | 94.72 |
+| Charts | 77.66 | 88.30 | 88.33 | 78.53 | 86.04 | 86.04 | 74.24 | 92.65 |
+| Layout | 85.96 | 90.56 | 90.55 | 81.51 | 86.75 | 86.74 | 89.17 | 88.23 |
+| Forms | 82.10 | 86.58 | 86.42 | 82.10 | 87.04 | 87.32 | 83.18 | 86.24 |
+| **Overall** | **85.24** | **89.48** | **89.45** | **85.34** | **88.95** | **89.02** | **87.13** | **90.95** |
 
 Sources: OCRia-1 rows from [`2026-11-24-ocria1-baseline.md`](docs/results/2026-11-24-ocria1-baseline.md); mixed_v5
 all cases from [`2026-11-29-mixed-v5.md`](docs/results/2026-11-29-mixed-v5.md) §1.1; mixed_v5 check from the same
 file §1.2 (text, tables, layout) and [`2026-11-28-mixed-v4.md`](docs/results/2026-11-28-mixed-v4.md) §1.1 for the
-subsets that did not change; board rows from the design spec §1.
+subsets that did not change; open90_v6 from
+[`2026-12-02-open90-v6-colab-results.md`](docs/results/2026-12-02-open90-v6-colab-results.md) §1 (development fold:
+text 88.11, formatting 92.80, tables 89.83, charts 88.82, layout 91.60, forms 86.15); board rows from the design
+spec §1.
 
-The overall score is the unweighted mean of the six dimensions. The largest gain is in charts: 77.66 to 88.30 on
+The overall score is the unweighted mean of the six dimensions. The largest gain is in charts: 77.66 to 88.33 on
 all cases. The check fold and the development fold differ before any change (OCRia-1 scores 90.05 on check tables),
 so gains are read as paired differences on the same pages, not as gaps between folds. Layout is the dimension
-furthest apart between folds: 90.56 on all cases and 86.75 on check, as it was for OCRia-1 (85.96 and 81.51).
+furthest apart between folds: 90.55 on all cases and 86.74 on check, as it was for OCRia-1 (85.96 and 81.51).
 
 ## How a page is parsed
 
@@ -248,7 +257,8 @@ Overall scores at each milestone. "Check" is the 905-case held-out fold; "all" i
 | 2026-11-27 | `frontier_v3` (`1e7e312`) | Tier 2 with Qwen3.5 (122B charts and tables, 27B forms), check-box ink, table geometry routing | 87.94 | | 93.75 | 84.92 |
 | 2026-11-27 | `fable_v4` (`6234238`, branch `fable-push90`) | Qwen3.8-27B charts (three voted reads), `caption: value` form rewrite, reader selector | 88.63 | 89.27 | 94.42 | 84.91 |
 | 2026-11-28 | `mixed_v4` (`210895a`) | Merge of frontier_v3 and fable_v4 | 88.91 | 89.45 | 94.42 | 84.96 |
-| 2026-11-29 | **`mixed_v5`** (`69b519a`) | 122B table re-read off | **88.95** | **89.48** | **94.42** | **84.98** |
+| 2026-11-29 | `mixed_v5` (`69b519a`) | 122B table re-read off | 88.95 | 89.48 | **94.42** | **84.98** |
+| 2026-12-02 | **`open90_v6`** (branch `open90-v6`) | Audit removals scored; form rewrites run again; header cells printed over several lines; denser line-chart tables | **89.02** | **89.45** | not re-run | not re-run |
 
 - The baseline's outside scores are our own plain OCRia-1 runs (there are no published OCRia-1 outputs for those
   benchmarks); olmOCR-bench is with headers and footers removed.
@@ -258,12 +268,53 @@ Overall scores at each milestone. "Check" is the 905-case held-out fold; "all" i
 - frontier_v3's Tier-2 reads were only ever run on check, so it has no all-cases number; none is recorded for
   hybrid_v2 either.
 - mixed_v4's all-cases number is from after the last GPU fill-in (mixed_v5 write-up).
+- open90_v6 is the first score after the audit's removals. A scan jury and two visual arbiters were run with it and
+  left off: none was a clear gain on the development fold by itself (overall +0.05, +0.07 and +0.05, each interval
+  including zero).
 
 Sources: [`2026-11-25-own-run-with-corrections.md`](docs/results/2026-11-25-own-run-with-corrections.md),
 [`2026-11-26-general-perception-upgrade.md`](docs/results/2026-11-26-general-perception-upgrade.md),
 [`2026-11-27-frontier-v3-two-tier-routing.md`](docs/results/2026-11-27-frontier-v3-two-tier-routing.md),
 [`2026-11-28-mixed-v4.md`](docs/results/2026-11-28-mixed-v4.md),
-[`2026-11-29-mixed-v5.md`](docs/results/2026-11-29-mixed-v5.md).
+[`2026-11-29-mixed-v5.md`](docs/results/2026-11-29-mixed-v5.md),
+[`2026-12-02-open90-v6-colab-results.md`](docs/results/2026-12-02-open90-v6-colab-results.md).
+
+## Newer open models, tested and not adopted
+
+On 3 and 4 December, six open-weight models released in late 2026 were tested against open90_v6 on the development
+fold. Each was given the pages where it should help most, with go and kill lines fixed before the run. None is
+adopted.
+
+| Gate | Model | Tried as | Against open90_v6 on the same pages | Verdict |
+|---|---|---|---|---|
+| 1 | `granite-vision-5.0-4b` | table reader | scanned complex headers +2.04 (76.79 against 74.75; 41 pages up, 25 down); uneven tables −28.61 | Kill (line 78) |
+| 1 | `granite-docling-v2-2b` | table and scan reader | −14.65 to −24.23 on three slices | Kill |
+| 1 | `FireRed-OCR` | table and scan reader | −12.41 and −18.84 | Kill |
+| 1 | `altslate/indic-ocr-0.9b` | Indic and handwritten text | −34.90 on 52 pages | Kill |
+| 1 | `MinerU2.5-Pro-2605` (published outputs) | table and scan reader | −7.65 to −35.81 on three slices | Kill |
+| 2 | `Inkling-2-Mini` | chart agent that measures the drawing with tools | targeted charts −11.19, control charts −18.05 | Kill |
+| 3A | `Inkling-2-Mini` | ranker between our table and `granite-vision`'s | +2.90 on 82 pages (7 up, 0 down); 77.65 against a go line of 81 | Kill |
+| 3B | `Inkling-2-Mini` | header rewrite with the table body frozen | targets +1.32 (9 up, 1 down), controls +0.00; about +0.04 overall at full scale | Not adopted |
+
+- **No reader replaces the two in the pipeline.** Five readers lose to Chandra-OCR-2 and OCRia-1 on every slice
+  but one. The exception, `granite-vision` on scanned complex headers, is under its kill line and loses 28.6 points
+  on other tables.
+- **The agent steps do not pay for a fourth model.** With `Inkling-2-Mini` the chart agent ran out of turns on 61
+  of 94 charts and lowered every chart group. The table ranker never hurt a page but changed only 7 of 82, and
+  the header rewrite is worth about +0.04 overall for another 20 GB model on every table page.
+- **One change with no new call passes, barely.** With the scan jury (measured on 2 December, off), putting
+  Chandra-OCR-2's bold, italic and heading marks back on the words the jury takes from OCRia-1 gives +0.08 overall
+  on the development fold (95% interval +0.00 to +0.16). It is a prototype, was not scored on check and is not in
+  open90_v6.
+- **So the stack stays at three models:** Chandra-OCR-2, OCRia-1 and Qwen3.8-27B, with the two small layout
+  detectors. Since the audit a change is kept only when it clearly improves the development fold, and nothing
+  above does.
+
+Write-ups: [readiness audit](docs/results/2026-12-03-gate0-readiness.md),
+[Gate 1 bake-off](docs/results/2026-12-03-gate1-bakeoff.md),
+[Gates 2 and 3](docs/results/2026-12-04-gate23-inkling.md),
+[replays without a GPU](docs/results/2026-12-04-free-signals-audit.md). The gate scripts and their tests are on
+the branch `open91-gates` under `scripts/gates/`; this branch carries the write-ups only.
 
 ## Compute and cost
 
@@ -294,11 +345,32 @@ GPU sessions with a cost recorded in `docs/results/` (not a complete total):
 | Chandra-OCR-2 and pilots ([doc](docs/results/2026-11-26-general-perception-upgrade.md)) | Google Colab | | 23.02 compute units |
 | frontier_v3 Tier 2 ([doc](docs/results/2026-11-27-frontier-v3-two-tier-routing.md)) | Modal, H100 and B200 | 1,304 | $5.63 (inside the monthly credit) |
 | Last fill-in for mixed_v4/v5 ([doc](docs/results/2026-11-29-mixed-v5.md)) | CloudRift VM, 2x RTX PRO 6000 | 549 | about $7.90 over three rentals |
+| open90_v6: form rewrites, jury and arbiter calls ([doc](docs/results/2026-12-02-open90-v6-colab-results.md)) | CloudRift VM, 1x RTX PRO 6000 | 2,368 | about $8.95 over two rentals |
+| Gate 1 bake-off, four readers ([doc](docs/results/2026-12-03-gate1-bakeoff.md)) | Google Colab, L4 | 1,708 | 2.13 compute units |
+| Gates 2 and 3, Inkling-2-Mini ([doc](docs/results/2026-12-04-gate23-inkling.md)) | CloudRift VM, 1x RTX PRO 6000 (one failed start on an L40S) | 94 chart episodes, 248 table jobs | about $1.48, three failed starts included |
 
 The last fill-in ran 382 Qwen3.8-27B calls (chart reads with their extra samples, form rewrites), 162 Qwen3.5-122B
 table strips, 3 Qwen3.8 follow-ups and 2 Qwen3.8 RealDocBench form rewrites. Qwen3.8 ran one vLLM server per GPU
 and the 122B ran tensor-parallel over both; no call failed. The final, complete rental took 45 minutes ($2.97); the
 two earlier ones ended on serving faults.
+
+## Model licences
+
+"Open weights" here means the weights can be downloaded. It does not mean every model is open source. Checked on
+2026-12-02 against each model card's licence tag and, where that is not a standard licence, the licence file
+([audit](docs/results/2026-12-02-open90-charts-and-plan.md), §5).
+
+| Model | Role | Licence | Open source |
+|---|---|---|---|
+| `datalab-to/chandra-ocr-2` | Page reader | Modified OpenRAIL-M. Outside personal or research use, not for an entity with over $2M revenue or funding; not for a product that competes with Datalab | **No** |
+| `llamaindex/OCRia-1` | Page reader; attention pass for layout | Modified OpenRAIL-M ("OCRia-1 Model and Code License"). The same $2M limits; not for a service that competes with LlamaParse or LlamaCloud. Research use, including benchmarking and publishing results, is exempt | **No** |
+| `Qwen/Qwen3.8-27B-FP8` | Tier 2: charts and forms | Apache-2.0 | Yes |
+| `docling-project/docling-layout-heron` | Layout regions | Apache-2.0 | Yes |
+| `PaddlePaddle/PP-DocLayoutV3_safetensors` | Layout arbiter; chart boxes | Apache-2.0 | Yes |
+
+**Both page readers restrict commercial use, and every score here rests on them.** Both licences allow research
+use that includes benchmarking and publishing, which is what this repository does. A product built on this
+pipeline would not be open source and would need its own licence review. This repository has no licence file.
 
 ## Reproduce
 
@@ -324,6 +396,12 @@ scorer and prints the six dimensions. Layout cases run with the config as is; ev
 as the leaderboard run does. Run folders go to `$DOCPARSE_DATA/runs/fable90/<name>`.
 
 ```bash
+# open90_v6 (after the audit): 89.45 on all cases, with layout from the second run
+uv run python -m evalkit.fold_eval score --config configs/open90_v6.yaml --fold all --name v6-final-all
+uv run python -m evalkit.fold_eval score --config configs/open90_v6.yaml --fold all --subsets layout \
+  --set tier2_charts=false --set tier2_forms=false --name v6-final-all-lay
+
+# mixed_v5 (before the audit; its removed rules are no longer in the code, so this does not give 89.48 again)
 MD=text,headings,strikeout,underline,tables,complex_table_headers,financial_tables,insurance_filing_tables,dense_tables,charts,forms,fillable_forms
 uv run python -m evalkit.fold_eval score --config configs/mixed_v5.yaml --fold check --subsets $MD --name mx-chk-v5
 uv run python -m evalkit.fold_eval score --config configs/mixed_v5.yaml --fold all --subsets $MD --name mx-all-v5-md
@@ -364,18 +442,18 @@ uv run python -m docparse cache plan --manifest <manifest dir> --cache $DOCPARSE
 | [`src/docparse/`](src/docparse/) | The parser. `pipeline.py` (the page flow above), `pdf/` (rendering, text layer, drawings, overlay text, upright detection), `models/` (call keys, cache, replay client, manifests, one adapter per model), `fixes/` (every correction, the reader selector and PDF verification), `core/` (config, IR), `base/` (OCRia-1 answer parsing), `write/` (markdown and layout writers, lint), `bench/` (result records for the harness). |
 | [`src/evalkit/`](src/evalkit/) | Measurement. `pins.py`, `fetch.py`, `splits.py` and `splits_data/`, `score.py` (harness driver), `fold_eval.py` (any config on a fold), `ext_eval.py` and `external/` (RealDocBench, olmOCR-bench), `losses.py`, `paired.py`, `ledger.py`, `guards.py` (answer-key guard), `pilot150.py` (a fixed 150-page pilot across all three benchmarks). |
 | [`serve/`](serve/) | GPU runners (Modal, Colab), the resumable manifest runner, executors and the local layout detector. |
-| [`configs/`](configs/) | One YAML per measured configuration. `mixed_v5.yaml` is final (measured at `69b519a`, before the removals); the others are the history (`ocria_own`, `own_best`, `hybrid_v2`, `frontier_v3`, `mixed_v4`, stand-in configs for single-dimension work). |
-| [`tests/`](tests/) | 653 tests: unit tests per fix, guards (rename invariance, answer keys, import rules), pins, evalkit. |
+| [`configs/`](configs/) | One YAML per measured configuration. `open90_v6.yaml` is final (scored after the removals); `open90_v6_jury.yaml` and `open90_v6_full.yaml` add the scan jury and the visual arbiters, which were measured and left off; `mixed_v5.yaml` was final before the audit (`69b519a`); the others are the history (`ocria_own`, `own_best`, `hybrid_v2`, `frontier_v3`, `mixed_v4`, stand-in configs for single-dimension work). |
+| [`tests/`](tests/) | 725 tests: unit tests per fix, guards (rename invariance, answer keys, import rules), pins, evalkit. |
 | [`docs/`](docs/) | Research, design, plan and every result write-up (below). |
 
 ## Removed after the audit
 
 An audit on 2026-11-30 found rules that fit ParseBench's answers or conventions rather than the page. They were
-removed from the code the same day, without re-scoring:
+removed from the code the same day. The code was scored again on 2026-12-02 as open90_v6 ([Results](#results)):
 
 - **A benchmark answer in the form prompt.** The `caption: value` example was a real field and value from a
   development page (`3.99 Plant, machinery and motor vehicles: £27,525`, `forms/filled__uk--26_SA800--p5__typed`).
-  It is now an invented one (prompt `qwen/form-kv-v3`), so every form rewrite has to run again before the next score.
+  It is now an invented one (prompt `qwen/form-kv-v3`), and every form rewrite was run again for open90_v6.
 - **`acro_clean`.** Filled empty Yes/No table cells with unchecked boxes from a page-level box count, deleted printed
   row numbers and US SSN masks, and moved IRS wording. Dev forms +0.08, check 0.00.
 - **The row-number merge in `acroform`.** Joined row-number cells into their labels and built labels such as `2b`
@@ -401,8 +479,12 @@ documents under two names), which a split by file name cannot see.
 
 - **Self-run, not a leaderboard submission.** Scores come from the official scorer at pinned versions, run here.
 - **No hidden test split.** The check fold is held out by source document, but it comes from the same benchmark,
-  and it was scored on every run and looked at to explain losses, so it is not a pristine test set. The 89.48
-  all-cases number includes the development pages that were tuned on; 88.95 on check is the cleaner number.
+  and it was scored on every run and looked at to explain losses, so it is not a pristine test set. The 89.45
+  all-cases number includes the development pages that were tuned on; 89.02 on check is the cleaner number.
+- **The outside benchmarks were not run after the audit.** The RealDocBench and olmOCR-bench scores are mixed_v5's.
+- **One check page was scored inside the development fold.** `text/text_simple__1colmit.test` matched the file
+  pattern of the development page `text_simple__1colmit` when the development view was built, so the 89.55 run
+  holds 396 text pages where the fold has 395. One text page can move the development overall by at most 0.04.
 - **Development used the answer keys** of the development fold, by design (spec §2): rules and thresholds were
   chosen by looking at scored pages.
 - **The outside benchmarks are not fully untouched.** From 2026-11-26 on, a fixed 150-page pilot with 60
@@ -420,9 +502,8 @@ documents under two names), which a split by file name cannot see.
 - **Run-to-run variation.** Our own OCRia-1 run differed from the published one by up to 0.44 on a dimension
   (charts), which is under 0.1 overall.
 - **Measured on single pages.** ParseBench 2 cases are single pages; nothing joins tables or headers across pages.
-- **Licences were not a selection criterion** (spec §2). From the research notes: Chandra-OCR-2's licence has a
-  non-compete clause; Docling Heron, PP-DocLayoutV3 and Qwen3.8-27B are Apache-2.0. Check each model card before any
-  use beyond research. This repository has no licence file.
+- **Licences were not a selection criterion** (spec §2), and the two page readers are not open source: see
+  [Model licences](#model-licences).
 - **Downloaded data is untrusted.** It lives outside the repo and is only ever read; the olmOCR-bench scorer runs
   with `python -I` in its own venv.
 
@@ -433,12 +514,22 @@ documents under two names), which a split by file name cannot see.
 - Design (goals, anti-goals, approach chosen): [`docs/superpowers/specs/2026-11-24-docparse-v2-design.md`](docs/superpowers/specs/2026-11-24-docparse-v2-design.md);
   detailed architecture plan: [`docs/research/2026-11-24-fable-architecture-plan.md`](docs/research/2026-11-24-fable-architecture-plan.md);
   second opinion: [`docs/research/2026-11-24-gemini-neon-review.md`](docs/research/2026-11-24-gemini-neon-review.md)
+- What could pass 91 with open weights, three reports of 2026-12-03:
+  [`fable-break91-ideas`](docs/research/2026-12-03-fable-break91-ideas.md),
+  [`opus-break91-ideas`](docs/research/2026-12-03-opus-break91-ideas.md),
+  [`neon-sota-approaches`](docs/research/2026-12-03-neon-sota-approaches.md)
 - Implementation plan for M0 and M1: [`docs/superpowers/plans/2026-11-24-docparse-v2-m0-m1.md`](docs/superpowers/plans/2026-11-24-docparse-v2-m0-m1.md)
 - Results, newest first:
 
 | Date | Write-up | Topic |
 |---|---|---|
-| 2026-11-29 | [mixed-v5](docs/results/2026-11-29-mixed-v5.md) | Final config; 122B re-read ablation; GPU fill-in |
+| 2026-12-04 | [free-signals-audit](docs/results/2026-12-04-free-signals-audit.md) | Gate 3 replay without a GPU; the scan jury's formatting carry-over |
+| 2026-12-04 | [gate23-inkling](docs/results/2026-12-04-gate23-inkling.md) | Inkling-2-Mini as chart agent, table ranker and header rewriter |
+| 2026-12-03 | [gate1-bakeoff](docs/results/2026-12-03-gate1-bakeoff.md), [gate0-readiness](docs/results/2026-12-03-gate0-readiness.md) | Five newer readers against open90_v6; CPU readiness audit |
+| 2026-12-02 | [open90-v6-colab-results](docs/results/2026-12-02-open90-v6-colab-results.md) | Final config after the audit; jury and arbiter ablations; GPU run |
+| 2026-12-02 | [open90-v6-merge-and-jury](docs/results/2026-12-02-open90-v6-merge-and-jury.md), [visual-arbiters-design](docs/results/2026-12-02-visual-arbiters-design.md) | Scan jury; table and chart arbiters |
+| 2026-12-02 | [open90-tables](docs/results/2026-12-02-open90-tables.md), [open90-charts-and-plan](docs/results/2026-12-02-open90-charts-and-plan.md) | Header cells over several lines; denser line-chart tables; licence audit |
+| 2026-11-29 | [mixed-v5](docs/results/2026-11-29-mixed-v5.md) | Final config before the audit; 122B re-read ablation; GPU fill-in |
 | 2026-11-28 | [mixed-v4](docs/results/2026-11-28-mixed-v4.md) | Merge of frontier_v3 and fable_v4; what came from where |
 | 2026-11-27 | [frontier-v3-two-tier-routing](docs/results/2026-11-27-frontier-v3-two-tier-routing.md) | Tier-2 Qwen3.5 routing, check-box ink |
 | 2026-11-26 | [general-perception-upgrade](docs/results/2026-11-26-general-perception-upgrade.md) | Chandra-OCR-2 hybrid; Pilot-150 ablations |
