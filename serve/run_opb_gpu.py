@@ -94,10 +94,10 @@ MODELS = {
 RUNNERS = {
     "vllm:chandra-ocr-2": "chandra-ocr-2",
     "vllm:OCRia-1": "OCRia-1",
-    "vllm:Qwen3.8-27B-FP8": "Qwen3.8-27B-FP8",
     "torch:ppdoclayout": "PP-DocLayoutV3_safetensors",
     "torch:heron": "docling-layout-heron",
     "torch:attention": "OCRia-1",
+    "vllm:Qwen3.8-27B-FP8": "Qwen3.8-27B-FP8",
 }
 BIG_CARD_GB = 80  # every server warm at once
 SMALL_CARD_GB = 32  # under this, the context and the requests in flight of serve/run_colab_pilot.py's L4 setting
@@ -307,6 +307,8 @@ class WarmPool:
         if not self.big:
             self.stop_servers()
             self.drop_torch()
+        elif alias == "Qwen3.8-27B-FP8":
+            self.drop_torch()  # free PyTorch attention (~20 GB) before Qwen3.8 grabs 48% VRAM
         port, self.port = self.port, self.port + 1
         self.log_dir.mkdir(parents=True, exist_ok=True)
         log = (self.log_dir / f"vllm_{alias}.log").open("ab")
@@ -326,6 +328,9 @@ class WarmPool:
         if runner.startswith("torch:"):
             if not self.big:
                 self.stop_servers()
+            elif runner == "torch:attention" and "Qwen3.8-27B-FP8" in self.servers:
+                stop_group(self.servers.pop("Qwen3.8-27B-FP8")[0])
+                reap_gpu()
             if runner not in self.torch:
                 self.torch[runner] = build_torch_executor(runner, calls, self.gpu_name)
             return self.torch[runner], 1
@@ -611,7 +616,15 @@ uv pip install --python "$WORK/proj-venv/bin/python" -q "transformers==__TRANSFO
 wait $VLLM_PID
 grep -q VLLM_INSTALLED "$WORK/vllm-install.log" || { tail -n 30 "$WORK/vllm-install.log"; fail "vllm venv"; }
 NV="$WORK/vllm-venv/lib/python3.12/site-packages/nvidia/cu13"
-[ -d "$NV" ] && export CUDA_HOME="$NV" PATH="$NV/bin:$PATH"
+if [ -d "$NV/lib" ]; then
+  [ -e "$NV/lib64" ] || ln -s lib "$NV/lib64"
+  for so in "$NV"/lib/lib*.so.*; do
+    [ -e "$so" ] || continue
+    plain="${so%%.so.*}.so"
+    [ -e "$plain" ] || ln -s "$(basename "$so")" "$plain"
+  done
+  export CUDA_HOME="$NV" PATH="$NV/bin:$PATH"
+fi
 export CPATH="$("$WORK/vllm-venv/bin/python" -c 'import sysconfig; print(sysconfig.get_paths()["include"])')"
 "$WORK/vllm-venv/bin/vllm" download-kernels > "$WORK/kernels.log" 2>&1 \
   || say "no FlashInfer kernels (slower, not wrong)"
