@@ -502,3 +502,15 @@ def test_follow_log_reconnects_without_losing_or_repeating_lines(monkeypatch, tm
     assert [s.split()[2] for s in starts] == ["+1", "+4", "+4"]
     assert log.read_text().splitlines() == ["GATE23-BOOT driver ready", "noise", "status phase=load gpu=0%",
                                             "cut line", "GATE23-FINISHED", "GATE23-BOOT-END 0"]  # fmt: skip
+
+
+def test_link_cuda_runtime_adds_lib64_and_plain_names(tmp_path):
+    lib = tmp_path / "lib/python3.12/site-packages/nvidia/cu13/lib"
+    lib.mkdir(parents=True)
+    (lib / "libcudart.so.13").write_bytes(b"x")
+    (lib / "libcudart_static.a").write_bytes(b"x")
+    (tmp_path / "lib/python3.12/site-packages/nvidia/cudnn/lib").mkdir(parents=True)
+    made = combined.link_cuda_runtime(tmp_path)
+    assert (lib.parent / "lib64" / "libcudart.so").read_bytes() == b"x"
+    assert len(made) == 2 and not (tmp_path / "lib/python3.12/site-packages/nvidia/cudnn/lib64").exists()
+    assert combined.link_cuda_runtime(tmp_path) == []  # a second call changes nothing

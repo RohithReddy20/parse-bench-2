@@ -49,6 +49,28 @@ def retarget(installs: list[list[list[str]]], python: str) -> list[list[list[str
     return out
 
 
+def link_cuda_runtime(prefix: Path) -> list[str]:
+    """Make pip's CUDA runtime under `prefix` linkable; returns the links it made.
+
+    The wheels put it in `nvidia/cu13/lib` with versioned names only (`libcudart.so.13`). FlashInfer compiles its
+    kernels at the first server start and links with `-L$CUDA_HOME/lib64 -lcudart`, which then finds nothing.
+    """
+    made = []
+    for cuda in sorted(prefix.glob("lib/python3*/site-packages/nvidia/cu[0-9]*")):
+        lib = cuda / "lib"
+        if not lib.is_dir():
+            continue
+        if not (cuda / "lib64").exists():
+            (cuda / "lib64").symlink_to("lib")
+            made.append(str(cuda / "lib64"))
+        for so in sorted(lib.glob("lib*.so.*")):
+            plain = lib / (so.name.split(".so.")[0] + ".so")
+            if not plain.exists():
+                plain.symlink_to(so.name)
+                made.append(str(plain))
+    return made
+
+
 def with_max_num_seqs(flags: list[str], n: int) -> list[str]:
     """A copy of one `vllm serve` flag list with the value after `--max-num-seqs` set to `n`."""
     out = list(flags)
@@ -179,6 +201,8 @@ def main(argv: list[str] | None = None) -> int:
         if problems:
             raise RuntimeError(f"preparation failed: {problems[0] or 'not ready before the deadline'}")
         s3.env, s3.weights = s2.env, s2.weights
+        linked = link_cuda_runtime(Path(sys.prefix))  # after the vLLM install: it brings the CUDA runtime
+        g2.log(f"cuda runtime links made: {len(linked)}")
         s2.phase = "load"
         t0 = time.monotonic()
         for i, flags in enumerate(g2.SERVE_FLAGS):
