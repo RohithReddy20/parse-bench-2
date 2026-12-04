@@ -1,0 +1,43 @@
+docs/results/2026-12-04-free-signals-audit.md
+  s_5493072764607a::t_4ed59c062a9301 1-21,24-86
+  s_5493072764607a::t_8497e5fbb12bc3 22-23
+docs/research/2026-12-03-fable-break91-ideas.md
+  s_00119c72af0e46::t_eea31fb1c72a12 1-432
+docs/research/2026-12-03-opus-break91-ideas.md
+  s_7736e45e079d56::t_ee0b85e87a1a95 200
+  s_7736e45e079d56::t_70d30a7a7b6036 1-199,201-488
+docs/results/2026-12-04-gate23-inkling.md
+  s_5493072764607a::t_12ee455103086b 1-113
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "7841ada7676ef3b2a56e3bb872a918c470352b8b",
+  "prompts": {},
+  "sessions": {
+    "s_00119c72af0e46": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56e2c186-0915-4a4d-8f45-69b28abf2b41",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Rohith <rohithreddyrohi18@gmail.com>"
+    },
+    "s_5493072764607a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "40c1d991-958b-4294-ac5f-7c252501dade",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Rohith <rohithreddyrohi18@gmail.com>"
+    },
+    "s_7736e45e079d56": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ed5afa73-aba6-486b-bc4a-b5bf987e7a12",
+        "model": "unknown"
+      },
+      "human_author": "Rohith <rohithreddyrohi18@gmail.com>"
+    }
+  }
+}
