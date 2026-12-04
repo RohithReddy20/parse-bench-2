@@ -372,3 +372,20 @@ The `cloudrift` launch (Rohith approved one RTX PRO 6000 rental on 2026-12-03):
   had not run on a VM. 18 tests cover the install retargeting, the model guard, the plan, both boot files,
   the launch locks, the big-card limits, the `rift` output parsers, the pre-flight refusals, the terminate
   loop (failure, interrupt, wall limit, missing id, an instance that will not go) and the log follower.
+
+## Replays without a GPU (4 December)
+
+Results: `docs/results/2026-12-04-free-signals-audit.md`. Both scripts score with the wrapper of
+`gate1_score_local.py`: one variant per call, one worker, a lock file and the 400 MB watchdog. Dev fold only.
+
+- **`gate3_replay.py`** reads the saved `rank.jsonl` and `header.jsonl`. `--breakdown` counts the header
+  refusals by clause and the ranker's missing votes. `--variant loose_words | unlocated_ok | relaxed` runs the
+  saved header answers through `check_header_tree(..., relax=...)` again and scores slice B with no veto;
+  `--variant any_vote` scores slice A when one answered order is enough. `relax` is empty in the GPU run, so
+  the runner behaves as before. The crop words are read again from the PDFs, one document at a time, and kept
+  in `runs/gates/gate3/replay/words.json`.
+- **`gate_jury_fmt.py`** holds `carry(base_md, jury_md)`: the words of the reading the scan jury chose, with
+  the bold, italic, underline, strikethrough and heading marks of the other reading on the words the two share.
+  `--variant base | jury | carry` scores the 121 jury-scoped dev cases from the runs `v6a-base-*` and
+  `v6a-jury-*`; `--report` compares them. `test_gate_jury_fmt.py` has 7 tests.
+

@@ -37,6 +37,7 @@ import sys
 import tarfile
 import threading
 import time
+import unicodedata
 from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
@@ -169,6 +170,42 @@ def tokens(text: str) -> list[str]:
     return [m.group(0).casefold() for m in _TOKEN.finditer(text)]
 
 
+_ALNUM = re.compile(r"[^\W_]+", re.UNICODE)
+
+
+def loose_tokens(text: str) -> list[str]:
+    """Words with compatibility forms folded (a superscript 2 is a 2) and every punctuation mark a break."""
+    return [m.group(0) for m in _ALNUM.finditer(unicodedata.normalize("NFKC", text).casefold())]
+
+
+def _recut(cells: list[list[str]], leftover: set[str]) -> dict[str, tuple[str, ...]]:
+    """Every string made by joining 2 to 4 neighbouring leftover words of one cell, with the words it uses."""
+    out: dict[str, tuple[str, ...]] = {}
+    for toks in cells:
+        for i in range(len(toks)):
+            for n in range(2, 5):
+                part = tuple(toks[i : i + n])
+                if len(part) == n and all(t in leftover for t in part):
+                    out.setdefault("".join(part), part)
+    return out
+
+
+def same_words_recut(old_cells: list[list[str]], new_cells: list[list[str]], dropped: list[str],
+                     invented: list[str]) -> tuple[list[str], list[str]]:  # fmt: skip
+    """`dropped` and `invented` without the words that are the same letters cut at another place
+    ("uwcategory" against "uw category")."""
+    gone, fresh = set(dropped), set(invented)
+    for word, parts in _recut(new_cells, fresh).items():
+        if word in gone:
+            gone.discard(word)
+            fresh -= set(parts)
+    for word, parts in _recut(old_cells, set(dropped)).items():
+        if word in fresh:
+            fresh.discard(word)
+            gone -= set(parts)
+    return sorted(gone), sorted(fresh)
+
+
 def _cell_mark(c: rt.Cell) -> str:
     mark = "".join(f"{{{k}={v}}}" for k, v in (("colspan", c.colspan), ("rowspan", c.rowspan)) if v > 1)
     return "[" + c.text.replace("\n", " / ") + "]" + mark
@@ -259,10 +296,16 @@ def header_html(header: list[list[dict]]) -> str:
     return "<thead>" + "".join(rows) + "</thead>"
 
 
-def check_header_tree(table_html: str, answer: dict, words: list[dict], crop_width: float = 0.0) -> dict:
+def check_header_tree(table_html: str, answer: dict, words: list[dict], crop_width: float = 0.0,
+                      relax: frozenset[str] = frozenset()) -> dict:  # fmt: skip
     """Is the model's header an allowed rewrite of our table? `words` are the crop's text-layer words,
     {"text", "bbox": [x0, y0, x1, y1]}. Returns ok, the reasons when not ok, whether anything changed, and the
-    new table(s) with our body rows byte for byte."""
+    new table(s) with our body rows byte for byte.
+
+    `relax` is empty in the GPU run. `gate3_replay.py` passes "loose_words" (words are compared with
+    `loose_tokens`, and a word cut at another place is the same word) and "unlocated_ok" (a header none of
+    whose labels can be located in the text layer is not rejected for that)."""
+    cut = loose_tokens if "loose_words" in relax else tokens
     out: dict[str, Any] = {"ok": False, "reasons": [], "changed": False, "tables": [], "x_checked": 0,
                            "x_violations": []}  # fmt: skip
     reasons: list[str] = out["reasons"]
@@ -305,11 +348,16 @@ def check_header_tree(table_html: str, answer: dict, words: list[dict], crop_wid
             reasons.append(f"header row {r} covers {width} columns, the body has {body_cols}")
 
     # words: none invented, none dropped
-    old = Counter(t for c in grid.cells if c.row < k for t in tokens(c.text))
-    new = Counter(t for row in header for c in row for t in tokens(c["text"]))
-    in_crop = {t for w in words for t in tokens(w["text"])}
+    old_cells = [cut(c.text) for c in grid.cells if c.row < k]
+    new_cells = [cut(c["text"]) for row in header for c in row]
+    old = Counter(t for cell in old_cells for t in cell)
+    new = Counter(t for cell in new_cells for t in cell)
+    in_crop = {t for w in words for t in cut(w["text"])}
     invented = sorted(t for t in new if t not in old and t not in in_crop)
     dropped = sorted(t for t in old if t not in new)
+    if "loose_words" in relax and dropped:
+        dropped, fresh = same_words_recut(old_cells, new_cells, dropped, sorted(t for t in new if t not in old))
+        invented = [t for t in invented if t in fresh]
     if invented:
         reasons.append(f"words that are neither in our header nor in the text layer: {invented[:6]}")
     if dropped:
@@ -345,17 +393,17 @@ def check_header_tree(table_html: str, answer: dict, words: list[dict], crop_wid
                     )  # fmt: skip
         if out["x_violations"]:
             reasons.append(f"{len(out['x_violations'])} header labels are not over their columns")
-        elif out["x_checked"] == 0:
+        elif out["x_checked"] == 0 and "unlocated_ok" not in relax:
             reasons.append("no header label could be checked against the text layer")
 
     # splits: only where the header is printed again
-    leaf = tuple(" ".join(tokens(occ[(len(header) - 1, c)]["text"])) for c in range(body_cols)) if not reasons else ()
+    leaf = tuple(" ".join(cut(occ[(len(header) - 1, c)]["text"])) for c in range(body_cols)) if not reasons else ()
     drop: set[int] = set()
     for s in splits:
         if not k < s < grid.n_rows:
             reasons.append(f"split row {s} is outside the body")
             continue
-        key = tuple(" ".join(tokens(grid.slots[(s, c)].text)) if (s, c) in grid.slots else "" for c in range(body_cols))
+        key = tuple(" ".join(cut(grid.slots[(s, c)].text)) if (s, c) in grid.slots else "" for c in range(body_cols))
         if key != leaf:
             reasons.append(f"row {s} is not the header printed again")
         drop.add(s)
