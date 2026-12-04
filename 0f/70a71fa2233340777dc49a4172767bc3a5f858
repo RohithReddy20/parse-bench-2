@@ -1,0 +1,21 @@
+scripts/gates/gate23_launcher.py
+  s_5493072764607a::t_a8e7f8860176b8 164-166
+scripts/gates/test_gate3_score.py
+  s_5493072764607a::t_3becfdb68388bf 176-177
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "0f70a71fa2233340777dc49a4172767bc3a5f858",
+  "prompts": {},
+  "sessions": {
+    "s_5493072764607a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "40c1d991-958b-4294-ac5f-7c252501dade",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Rohith <rohithreddyrohi18@gmail.com>"
+    }
+  }
+}
