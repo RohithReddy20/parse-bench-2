@@ -122,6 +122,79 @@ def openai_chat_executor(
     return execute
 
 
+def vlm_chat_executor(
+    base_url: str,
+    served_model: str,
+    default_system: str = "",
+    gpu_type: str = "",
+    timeout: float = 1800.0,
+    transport: httpx.BaseTransport | None = None,
+) -> Callable[[ModelCall, dict[str, bytes]], dict[str, Any]]:
+    """Any image(s)-plus-text call on a vLLM OpenAI endpoint, as `serve/modal_vlm.py` sends it (Chandra-OCR-2,
+    the Qwen Tier-2 reads): `inputs[:n_images]` are PNGs, an optional `inputs[n_images]` is the UTF-8 user text,
+    and the sampling settings come from the call's params. On HTTP 400 the images shrink to 0.7 and the output
+    budget halves, twice at most. Kept here, not imported from modal_vlm, so a plain GPU host needs no `modal`."""
+    client = httpx.Client(base_url=base_url.rstrip("/"), timeout=timeout, transport=transport)
+
+    def execute(call: ModelCall, blobs: dict[str, bytes]) -> dict[str, Any]:
+        n_images = int(call.params.get("n_images", 1))
+        scale = float(call.params.get("image_scale", 1.0))
+        pngs = [blobs[name] for name in call.inputs[:n_images]]
+        if scale != 1.0:
+            pngs = [_downscale(png, scale) for png in pngs]
+        user_text = blobs[call.inputs[n_images]].decode("utf-8") if len(call.inputs) > n_images else ""
+        sys_prompt = str(call.params.get("system_prompt") or default_system)
+        max_tokens = int(call.params.get("max_tokens", 8192))
+        started = time.monotonic()
+        for attempt in range(3):
+            parts: list[dict[str, Any]] = [
+                {"type": "image_url", "image_url": {"url": "data:image/png;base64," + base64.b64encode(p).decode()}}
+                for p in pngs
+            ]
+            text = [{"type": "text", "text": user_text}] if user_text else []
+            content = text + parts if call.params.get("text_first") and text else parts + text
+            messages = ([{"role": "system", "content": sys_prompt}] if sys_prompt else []) + [
+                {"role": "user", "content": content}
+            ]
+            body: dict[str, Any] = {"model": served_model, "messages": messages, "max_tokens": max_tokens,
+                                    "temperature": float(call.params.get("temperature", 0.0))}  # fmt: skip
+            if "enable_thinking" in call.params:
+                body["chat_template_kwargs"] = {"enable_thinking": bool(call.params["enable_thinking"])}
+            for key in ("top_p", "presence_penalty", "repetition_penalty"):
+                if key in call.params:
+                    body[key] = float(call.params[key])
+            for key in ("top_k", "seed"):
+                if key in call.params:
+                    body[key] = int(call.params[key])
+            resp = client.post("/chat/completions", json=body)
+            if resp.status_code == 400 and attempt < 2:
+                pngs = [_downscale(p, 0.7) for p in pngs]
+                max_tokens = max(512, max_tokens // 2)
+                continue
+            if resp.status_code != 200:
+                raise ExecutorError(f"HTTP {resp.status_code}: {resp.text[:500]}")
+            data = resp.json()
+            choice = data["choices"][0]
+            message = choice["message"]
+            usage = data.get("usage") or {}
+            out: dict[str, Any] = {
+                "answer": message.get("content") or "",
+                "finish_reason": choice.get("finish_reason"),
+                "max_tokens": max_tokens,
+                "_tokens_in": usage.get("prompt_tokens"),
+                "_tokens_out": usage.get("completion_tokens"),
+                "_gpu_seconds": round(time.monotonic() - started, 3),
+                "_gpu_type": gpu_type,
+            }
+            reasoning = message.get("reasoning_content") or message.get("reasoning") or ""
+            if reasoning:
+                out["reasoning"] = reasoning
+            return out
+        raise ExecutorError("request failed after 3 attempts")
+
+    return execute
+
+
 def attention_executor(grounder: Any, ground_mod: Any, blocks_mod: Any, heads: list, gpu_type: str = "") -> Callable:
     """One teacher-forced pass of OCRia-1 per call: the attention of every word of the answer over the page image,
     kept as the strongest cells per word. `grounder` is `ocria_grounding.capture.Grounder` built with `heads`;
