@@ -1,0 +1,33 @@
+docs/results/2026-12-03-gate0-readiness.md
+  s_5493072764607a::t_76d52fd411a5e9 1-154
+docs/research/2026-12-03-neon-sota-approaches.md
+  s_5493072764607a::t_76d52fd411a5e9 1-261
+docs/research/2026-12-03-opus-break91-ideas.md
+  s_5493072764607a::t_76d52fd411a5e9 1-488
+docs/research/2026-12-03-fable-break91-ideas.md
+  s_5493072764607a::t_76d52fd411a5e9 1-432
+docs/results/2026-12-03-gate1-bakeoff.md
+  s_5493072764607a::t_76d52fd411a5e9 1-86
+README.md
+  s_5493072764607a::t_38dae0a4a9d7d4 15-31,44-52,57-60,62,65,260-261,271-273,279-317,348-350,357-374,399-404,445-446,452,456,482-487,505-506,517-520,526-532
+docs/results/2026-12-04-gate23-inkling.md
+  s_5493072764607a::t_76d52fd411a5e9 1-113
+docs/results/2026-12-04-free-signals-audit.md
+  s_5493072764607a::t_76d52fd411a5e9 1-86
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "aa896d8b4143d5ff3c08d4a9f690bc319069cb03",
+  "prompts": {},
+  "sessions": {
+    "s_5493072764607a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "40c1d991-958b-4294-ac5f-7c252501dade",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Rohith <rohithreddyrohi18@gmail.com>"
+    }
+  }
+}
