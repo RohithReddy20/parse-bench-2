@@ -370,7 +370,10 @@ two earlier ones ended on serving faults.
 
 **Both page readers restrict commercial use, and every score here rests on them.** Both licences allow research
 use that includes benchmarking and publishing, which is what this repository does. A product built on this
-pipeline would not be open source and would need its own licence review. This repository has no licence file.
+pipeline would not be fully open source and would need its own licence review.
+
+The project-owned source code is licensed under [Apache-2.0](LICENSE). Third-party model code, weights,
+datasets, and benchmark materials remain under their respective terms.
 
 ## Reproduce
 
