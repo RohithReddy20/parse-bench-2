@@ -1,0 +1,16 @@
+LICENSE
+  h_4802a42b335f3b 1-202
+README.md
+  h_4802a42b335f3b 373-376
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "5ff15944572cfbfa63af3ec852d17e18b83d4427",
+  "prompts": {},
+  "humans": {
+    "h_4802a42b335f3b": {
+      "author": "Rohith <rohithreddyrohi18@gmail.com>"
+    }
+  }
+}
