@@ -1,0 +1,35 @@
+tests/serve/test_run_opb_gpu.py
+  s_b13eaeeeb7badc::t_e3fa8b6c3ebb35 1-528
+src/evalkit/external/omni_parse_bench.py
+  s_b13eaeeeb7badc::t_e3fa8b6c3ebb35 1-558
+docs/results/2026-12-12-opb-full.md
+  s_b13eaeeeb7badc::t_e3fa8b6c3ebb35 1-61
+tests/evalkit/test_omni_parse_bench.py
+  s_b13eaeeeb7badc::t_e3fa8b6c3ebb35 1-123
+docs/results/2026-12-04-opb-plan.md
+  s_b13eaeeeb7badc::t_e3fa8b6c3ebb35 1-174
+docs/results/2026-12-12-opb-pilot.md
+  s_b13eaeeeb7badc::t_e3fa8b6c3ebb35 1-58
+serve/run_opb_gpu.py
+  s_b13eaeeeb7badc::t_e3fa8b6c3ebb35 1-1440
+src/evalkit/external/opb_side.py
+  s_b13eaeeeb7badc::t_e3fa8b6c3ebb35 1-202
+serve/executors.py
+  s_b13eaeeeb7badc::t_e3fa8b6c3ebb35 125-197
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "514b3030d3514210b5c3edd4e12ae5c97fadbb77",
+  "prompts": {},
+  "sessions": {
+    "s_b13eaeeeb7badc": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2691b-9c38-7842-b424-e367f110c7d6",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Rohith <rohithreddyrohi18@gmail.com>"
+    }
+  }
+}
