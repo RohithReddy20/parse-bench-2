@@ -1,0 +1,25 @@
+serve/run_opb_gpu.py
+  s_b13eaeeeb7badc::t_5d107466a0c53a 998-999,1002
+  s_b13eaeeeb7badc::t_8ad9d686047c55 53,57,169-171,295-296,298-301,311-312,320-326,333,335-345,365-367,373-374,376-380,541,567-573,582,619-622,675,828-829
+  s_b13eaeeeb7badc::t_3da08c84ae4b35 1000-1001,1007-1008
+  s_b13eaeeeb7badc::t_cf288335b25902 995-997,1003-1006,1009-1014,1036,1069-1075,1077,1341-1342,1356-1357,1359-1360,1408
+tests/serve/test_run_opb_gpu.py
+  s_b13eaeeeb7badc::t_5d107466a0c53a 6,221-252
+  s_b13eaeeeb7badc::t_7a65fa7a3d2aba 253-254
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "82c0b4f72b83b2c9c58b782916222792528513ce",
+  "prompts": {},
+  "sessions": {
+    "s_b13eaeeeb7badc": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2691b-9c38-7842-b424-e367f110c7d6",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Rohith <rohithreddyrohi18@gmail.com>"
+    }
+  }
+}
