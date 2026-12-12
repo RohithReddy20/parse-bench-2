@@ -250,6 +250,20 @@ def test_pair_replicates_readers_and_splits_qwen(tmp_path, monkeypatch):
     assert all(cmd[cmd.index("--max-model-len") + 1] == "32768" for cmd, _ in servers)
     cmd, _ = servers[-1]
     assert cmd[cmd.index("--pipeline-parallel-size") + 1] == "2"
+    assert cmd[cmd.index("--max-num-seqs") + 1] == "12"
+    assert pool.concurrency("vllm:Qwen3.8-27B-FP8") == 12
+
+
+def test_drop_torch_releases_only_the_ocria_probe(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    probes = {"ocria_ground_probe": object(), "sdpa": object()}
+    interface = SimpleNamespace(_global_mapping=probes)
+    monkeypatch.setitem(sys.modules, "transformers", SimpleNamespace(AttentionInterface=interface))
+    pool = gpu.WarmPool("vllm", "test", 32, tmp_path)
+    pool.torch["torch:attention"] = lambda: None
+    pool.drop_torch()
+    assert list(probes) == ["sdpa"] and not pool.torch
 
 
 def test_host_workers_from_cpus_and_ram():

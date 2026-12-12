@@ -315,6 +315,8 @@ class WarmPool:
     def concurrency(self, runner: str) -> int:
         if runner.startswith("torch:"):
             return 1
+        if self.pair and runner == "vllm:Qwen3.8-27B-FP8":
+            return 12  # leave room for the long form reads to decode without repeated cache preemption
         return SMALL_CARD_SEQS if self.gpu_gb < SMALL_CARD_GB else MODELS[RUNNERS[runner]].max_seqs
 
     def server(self, alias: str, revision: str, device: int | None = None) -> str:
@@ -336,6 +338,7 @@ class WarmPool:
         if device is not None:
             env["CUDA_VISIBLE_DEVICES"] = str(device)
         elif self.pair:
+            cmd[cmd.index("--max-num-seqs") + 1] = str(self.concurrency(f"vllm:{alias}"))
             cmd += ["--pipeline-parallel-size", "2", "--distributed-executor-backend", "mp"]
             env["NCCL_P2P_DISABLE"] = "1"
         with path.open("ab") as log:
@@ -390,6 +393,12 @@ class WarmPool:
     def drop_torch(self) -> None:
         if not self.torch:
             return
+        if "torch:attention" in self.torch:
+            # OCRia's registered probe closes over Grounder and keeps its 10 GiB model on GPU 0.
+            # The pinned transformers version registers class-wide, but del removes only local overrides.
+            from transformers import AttentionInterface
+
+            AttentionInterface._global_mapping.pop("ocria_ground_probe", None)
         self.torch.clear()
         import gc
 
