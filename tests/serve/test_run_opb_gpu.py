@@ -3,6 +3,7 @@ path, the release loops of both targets, the runner split and the answers that g
 
 from __future__ import annotations
 
+import io
 import json
 import os
 import signal
@@ -215,6 +216,40 @@ def test_vllm_command_by_card_size():
     assert sum(m.share for m in gpu.MODELS.values()) <= 0.85  # all warm on one big card, torch passes beside them
     pool = gpu.WarmPool("vllm", "L4", 22.5, gpu.Path("/nonexistent"))
     assert not pool.fits("vllm:Qwen3.8-27B-FP8") and pool.fits("torch:attention")
+
+
+def test_cloudrift_pair_cap_uses_actual_two_gpu_variant(monkeypatch):
+    variants = [
+        dict(name="one", gpu_count=1, available_nodes=2, cost_per_hour=65),
+        dict(name="sold", gpu_count=2, available_nodes=0, cost_per_hour=100),
+        dict(name="two", gpu_count=2, available_nodes=1, cost_per_hour=130),
+    ]
+    data = {"data": {"instance_types": [{"brand_short": "RTX 5090", "variants": variants}]}}
+    monkeypatch.setattr(gpu.urllib.request, "urlopen", lambda *a, **kw: io.StringIO(json.dumps(data)))
+    assert gpu.pick_5090_pair(1.29) is None
+    assert gpu.pick_5090_pair(1.30) == {"type": "two", "usd": 1.30}
+
+
+def test_pair_replicates_readers_and_splits_qwen(tmp_path, monkeypatch):
+    servers = []
+    monkeypatch.setattr(gpu, "wait_ready", lambda *args: None)
+    monkeypatch.setattr(gpu, "stop_group", lambda proc: None)
+    monkeypatch.setattr(gpu, "reap_gpu", lambda: None)
+    monkeypatch.delenv("CUDA_VISIBLE_DEVICES", raising=False)
+
+    def start(cmd, **kw):
+        servers.append((cmd, kw["env"].get("CUDA_VISIBLE_DEVICES")))
+
+    pool = gpu.WarmPool("vllm", "2x RTX 5090", 31.8, tmp_path, popen=start, pair=True)
+    assert pool.fits("vllm:Qwen3.8-27B-FP8")
+    pool.executor("vllm:chandra-ocr-2", [_call("chandra-ocr-2/ocr-layout", "datalab-to/chandra-ocr-2", 1)])
+    assert len(pool.servers) == 2
+    pool.executor("vllm:Qwen3.8-27B-FP8", [_call("qwen/chart-v2b", "Qwen/Qwen3.8-27B-FP8", 2)])
+    assert len(pool.servers) == 1
+    assert [device for _, device in servers] == ["0", "1", None]
+    assert all(cmd[cmd.index("--max-model-len") + 1] == "32768" for cmd, _ in servers)
+    cmd, _ = servers[-1]
+    assert cmd[cmd.index("--pipeline-parallel-size") + 1] == "2"
 
 
 def test_host_workers_from_cpus_and_ram():

@@ -50,9 +50,11 @@ import sys
 import tarfile
 import threading
 import time
+import urllib.request
 from collections import Counter
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
+from itertools import cycle
 from pathlib import Path
 from typing import Any
 
@@ -164,6 +166,9 @@ GPUS = {
                         pp_s=28 / 195, heron_s=12 / 49, attention_s=72 / 49, plan_s=0.75),
     "L40S": Gpu(48, 0.66, 0.0, 3.1, 3.1, 14.5, 6, 10.0,
                 "$0.66/h (2026-12-03); speeds extrapolated before the pilot, not measured"),
+    "2x RTX 5090": Gpu(64, 1.30, 0.0, 1.32, 3.08, 9.0, 12, 10.0,
+                       "Unmeasured estimate using pilot reader throughput and 9 s per pipelined Qwen call",
+                       pp_s=28 / 195, heron_s=12 / 49, attention_s=72 / 49, plan_s=0.75),
 }  # fmt: skip
 # Both host_summary.json files from opb-gpu-p200 and opb-gpu-p200-tail, including retries and chart samples.
 PPDOC_PER_PAGE = 195 / 200
@@ -287,8 +292,13 @@ class WarmPool:
     passes in this process. On a card of BIG_CARD_GB or more everything stays loaded for the whole run; on a
     smaller card one vLLM server runs at a time, and a torch pass first stops it."""
 
-    def __init__(self, vllm: str, gpu_name: str, gpu_gb: float, log_dir: Path, popen: Callable = subprocess.Popen):
+    def __init__(self, vllm: str, gpu_name: str, gpu_gb: float, log_dir: Path, popen: Callable = subprocess.Popen,
+                 *, pair: bool = False):  # fmt: skip
         self.vllm, self.gpu_name, self.gpu_gb, self.log_dir, self.popen = vllm, gpu_name, gpu_gb, log_dir, popen
+        self.pair = pair
+        if pair:
+            # nvidia-smi reports slightly under 32 GiB usable on a 32 GiB 5090. Preserve full reader context.
+            self.gpu_gb = 32
         self.servers: dict[str, tuple[Any, int, str]] = {}  # alias -> (process, port, revision)
         self.torch: dict[str, Callable] = {}
         self.port = 8000
@@ -298,6 +308,8 @@ class WarmPool:
         return self.gpu_gb >= BIG_CARD_GB
 
     def fits(self, runner: str) -> bool:
+        if self.pair and runner == "vllm:Qwen3.8-27B-FP8":
+            return True
         return self.gpu_gb >= MODELS[RUNNERS[runner]].min_gpu_gb
 
     def concurrency(self, runner: str) -> int:
@@ -305,25 +317,32 @@ class WarmPool:
             return 1
         return SMALL_CARD_SEQS if self.gpu_gb < SMALL_CARD_GB else MODELS[RUNNERS[runner]].max_seqs
 
-    def server(self, alias: str, revision: str) -> str:
-        if alias in self.servers:
-            if self.servers[alias][2] != revision:
-                raise ValueError(f"{alias} is served at {self.servers[alias][2]}, a call asks for {revision}")
-            return f"http://127.0.0.1:{self.servers[alias][1]}/v1"
-        if not self.big:
+    def server(self, alias: str, revision: str, device: int | None = None) -> str:
+        key = alias if device is None else f"{alias}-{device}"
+        if key in self.servers:
+            if self.servers[key][2] != revision:
+                raise ValueError(f"{key} is served at {self.servers[key][2]}, a call asks for {revision}")
+            return f"http://127.0.0.1:{self.servers[key][1]}/v1"
+        if not self.big and device != 1:
             self.stop_servers()
             self.drop_torch()
         elif alias == "Qwen3.8-27B-FP8":
             self.drop_torch()  # free PyTorch attention (~20 GB) before Qwen3.8 grabs 48% VRAM
         port, self.port = self.port, self.port + 1
         self.log_dir.mkdir(parents=True, exist_ok=True)
-        log = (self.log_dir / f"vllm_{alias}.log").open("ab")
+        path = self.log_dir / f"vllm_{key}.log"
         env = {k: v for k, v in os.environ.items() if k != "OMP_NUM_THREADS"}  # its image preprocessing is CPU work
-        proc = self.popen(vllm_command(alias, revision, port, self.gpu_gb, self.vllm), stdout=log,
-                          stderr=subprocess.STDOUT, env=env, start_new_session=True)  # fmt: skip
-        self.servers[alias] = (proc, port, revision)
-        wait_ready(proc, f"http://127.0.0.1:{port}", self.log_dir / f"vllm_{alias}.log")
-        print(f"OPB-SERVER {alias} ready on port {port}", flush=True)
+        cmd = vllm_command(alias, revision, port, self.gpu_gb, self.vllm)
+        if device is not None:
+            env["CUDA_VISIBLE_DEVICES"] = str(device)
+        elif self.pair:
+            cmd += ["--pipeline-parallel-size", "2", "--distributed-executor-backend", "mp"]
+            env["NCCL_P2P_DISABLE"] = "1"
+        with path.open("ab") as log:
+            proc = self.popen(cmd, stdout=log, stderr=subprocess.STDOUT, env=env, start_new_session=True)
+        self.servers[key] = (proc, port, revision)
+        wait_ready(proc, f"http://127.0.0.1:{port}", path)
+        print(f"OPB-SERVER {key} ready on port {port}", flush=True)
         return f"http://127.0.0.1:{port}/v1"
 
     def executor(self, runner: str, calls: list) -> tuple[Callable, int]:
@@ -343,16 +362,22 @@ class WarmPool:
         need = max(int(c.params.get("n_images", 1)) for c in calls)
         if need > MODELS[alias].max_images:
             raise ValueError(f"{alias} calls need {need} images, the server takes {MODELS[alias].max_images}")
-        url = self.server(alias, revision)
+        # Separate full-context readers on the pair. Only Qwen needs both devices for a single model.
+        devices = [0, 1] if self.pair and alias != "Qwen3.8-27B-FP8" else [None]
+        urls = [self.server(alias, revision, device) for device in devices]
         if alias == "OCRia-1":  # page reads exactly as the ParseBench harness sends them
             from huggingface_hub import hf_hub_download
 
             prompt = Path(hf_hub_download(MODELS[alias].repo, "prompt.txt", revision=revision)).read_text("utf-8")
             ctx = SMALL_CARD_LEN if self.gpu_gb < SMALL_CARD_GB else MODELS[alias].max_model_len
-            ex = openai_chat_executor(url, alias, prompt, max_model_len=ctx, gpu_type=self.gpu_name)
+            readers = [openai_chat_executor(url, alias, prompt, max_model_len=ctx, gpu_type=self.gpu_name)
+                       for url in urls]  # fmt: skip
         else:
-            ex = vlm_chat_executor(url, alias, gpu_type=self.gpu_name)
-        return ex, self.concurrency(runner)
+            readers = [vlm_chat_executor(url, alias, gpu_type=self.gpu_name) for url in urls]
+        if len(readers) == 1:
+            return readers[0], self.concurrency(runner)
+        replicas = cycle(readers)
+        return lambda call, blobs: next(replicas)(call, blobs), self.concurrency(runner)
 
     def stop_servers(self) -> None:
         if not self.servers:
@@ -513,6 +538,7 @@ def host_main(argv: list[str]) -> int:
     ap.add_argument("--max-passes", type=int, default=MAX_PASSES)
     ap.add_argument("--run-deadline-min", type=float, default=600.0, help="no new pass or model after this")
     ap.add_argument("--workers", type=int, default=0, help="plan/write workers (0: from the CPUs and RAM)")
+    ap.add_argument("--rtx5090-pair", action="store_true")
     args = ap.parse_args(argv)
 
     from huggingface_hub import snapshot_download
@@ -538,6 +564,13 @@ def host_main(argv: list[str]) -> int:
     harness = [sys.executable, "-m", "evalkit.external.omni_parse_bench"]
     named = ["--config", args.config, "--name", args.name]
     gpu_name, gpu_gb = gpu_info()
+    if args.rtx5090_pair:
+        cards = subprocess.check_output(
+            ["nvidia-smi", "--query-gpu=name,memory.total", "--format=csv,noheader,nounits"], text=True
+        ).splitlines()
+        if len(cards) != 2 or any("5090" not in card or int(card.split(",")[-1]) < 30 * 1024 for card in cards):
+            raise SystemExit(f"OPB-FAILED expected two RTX 5090s, got {cards}")
+        gpu_name = f"2x {gpu_name}"
     workers = args.workers or host_workers()
     print(f"OPB-HOST gpu {gpu_name} ({gpu_gb:.0f} GB), {workers} plan workers", flush=True)
     if subprocess.run([*harness, "fetch", *sel]).returncode:
@@ -546,7 +579,7 @@ def host_main(argv: list[str]) -> int:
     cache = Cache(paths.cache_dir())
     if args.seed:
         print(f"OPB-SEED {import_answers(args.seed, cache)} answers imported from {args.seed}", flush=True)
-    pool = WarmPool(args.vllm, gpu_name, gpu_gb, base / "logs")
+    pool = WarmPool(args.vllm, gpu_name, gpu_gb, base / "logs", pair=args.rtx5090_pair)
     summary: dict[str, Any] = {"gpu": gpu_name, "gpu_gb": round(gpu_gb), "workers": workers, "passes": [],
                                "deferred": {}, "finished": False}  # fmt: skip
     pending: list[str] = []
@@ -583,7 +616,10 @@ def host_main(argv: list[str]) -> int:
                     continue
                 try:
                     executor, inflight = pool.executor(runner, calls)
-                    stats = run_manifest(mdir, mdir / "results.jsonl", executor, max_workers=inflight)
+                    try:
+                        stats = run_manifest(mdir, mdir / "results.jsonl", executor, max_workers=inflight)
+                    finally:
+                        del executor  # release the last attention closure before vLLM allocates GPU memory
                     added = import_results(mdir, mdir / "results.jsonl", cache)
                 except Exception as exc:  # one model failing must not lose the others' answers
                     entry["runners"][runner] = {"error": f"{type(exc).__name__}: {exc}"[:500]}
@@ -636,6 +672,7 @@ cd "$WORK"
 say() { echo "OPB-BOOT $(date +%T) $*"; }
 fail() { echo "OPB-BOOT-FAILED $*"; echo "OPB-BOOT-END 1"; exit 1; }
 export PATH="$HOME/.local/bin:$PATH"
+export UV_HTTP_TIMEOUT=180 UV_HTTP_RETRIES=5
 command -v uv > /dev/null || curl -LsSf https://astral.sh/uv/install.sh | sh > uv-install.log 2>&1 \
   || python3 -m pip install -q uv > uv-install.log 2>&1 || fail "uv"
 tar -xJf bundle.tar.xz -C "$WORK" || fail "bundle"
@@ -788,6 +825,8 @@ def build_bundle(dest: Path, seeds: list[Path] | None = None) -> Path:
 
 def host_args(args: argparse.Namespace, run_deadline: float, work: str) -> str:
     extra = [f"--seed {work}/seed"] if args.seed else []
+    if getattr(args, "rtx5090_pair", False):
+        extra.append("--rtx5090-pair")
     return " ".join([f"--name {args.name}", f"--config {args.config}", *_selection_args(args),
                      f"--max-passes {args.max_passes}", f"--run-deadline-min {run_deadline:.0f}", *extra])  # fmt: skip
 
@@ -953,6 +992,26 @@ def pick_instance_type(rows: list[dict], max_usd: float, gpu: str) -> dict | Non
     return best
 
 
+def pick_5090_pair(max_usd: float) -> dict | None:
+    """Check the two-card variant itself. The CLI only shows aggregate stock for an instance family."""
+    body = {"version": "~upcoming", "data": {"selector": {"ByServiceAndLocation": {"services": ["vm"]}}}}
+    req = urllib.request.Request(
+        "https://api.cloudrift.ai/api/v1/instance-types/list",
+        data=json.dumps(body).encode(),
+        headers={"Content-Type": "application/json"},
+    )
+    with urllib.request.urlopen(req, timeout=20) as response:
+        types = json.load(response)["data"]["instance_types"]
+    candidates = [
+        {"type": v["name"], "usd": v["cost_per_hour"] / 100}
+        for row in types
+        if row["brand_short"] == "RTX 5090"
+        for v in row["variants"]
+        if v["gpu_count"] == 2 and v["available_nodes"] and 0 < v["cost_per_hour"] <= 100 * max_usd
+    ]
+    return min(candidates, key=lambda p: p["usd"], default=None)
+
+
 def active_instances(listed: list[dict]) -> list[dict]:
     gone = ("inactive", "terminated", "deleted")
     return [i for i in listed if not i.get("resources_released") and str(i.get("status", "")).lower() not in gone]
@@ -974,6 +1033,7 @@ class CloudRiftTarget:
             session, files, log, max_usd, max_usd_l40s, wall_s)  # fmt: skip
         self.cli, self.sleep, self.real_cli = cli or _cli("rift"), sleep, cli is None
         self.instance_id: str | None = None
+        self.pair = False
         self.addr: tuple[str, int] | None = None
         self.state = log.parent / "instance.json"
         self.local_checkpoint = log.with_suffix(".tar.gz")
@@ -1006,12 +1066,15 @@ class CloudRiftTarget:
             raise Refused(f"{len(active_instances(listed))} instance(s) already active: terminate them first")
 
     def acquire(self) -> None:
-        rows = parse_instance_types(self.cli("instance-type", "list").stdout)
-        pick = pick_instance_type(rows, self.max_usd, "RTX PRO 6000") or pick_instance_type(
-            rows, self.max_usd_l40s, "L40S"
-        )
+        if self.pair:
+            pick = pick_5090_pair(self.max_usd)
+        else:
+            rows = parse_instance_types(self.cli("instance-type", "list").stdout)
+            pick = pick_instance_type(rows, self.max_usd, "RTX PRO 6000") or pick_instance_type(
+                rows, self.max_usd_l40s, "L40S"
+            )
         if pick is None:
-            raise RuntimeError("no free RTX PRO 6000 or L40S within the price caps")
+            raise RuntimeError("no free requested GPU configuration within the price caps")
         print(f"renting {pick['type']} at ${pick['usd']:.2f}/h", flush=True)
         r = self.cli("instance", "rent", "--instance-type", pick["type"], "--ssh-key", SSH_KEY_NAME,
                      "--with-public-ip", "--name", self.session, "--image", CLOUDRIFT_IMAGE, timeout=300)  # fmt: skip
@@ -1275,7 +1338,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--dry-run", action="store_true", help="never launch, even with --launch")
     ap.add_argument("--gpus", default="A100", help="Colab GPU types to ask for, in order (A100, L4)")
     ap.add_argument("--min-balance", type=float, default=15.0, help="Colab: refuse under this many compute units")
-    ap.add_argument("--max-usd-per-hour", type=float, default=2.20, help="CloudRift RTX PRO 6000 cap")
+    ap.add_argument("--rtx5090-pair", action="store_true", help="CloudRift only, rent a two-card RTX 5090 VM")
+    ap.add_argument("--max-usd-per-hour", type=float, default=2.20, help="CloudRift RTX PRO 6000 or 5090 pair cap")
     ap.add_argument("--max-usd-per-hour-l40s", type=float, default=1.00, help="CloudRift L40S cap")
     ap.add_argument("--seed", type=Path, action="append", default=[], help="earlier run's answers/ (repeatable)")
     ap.add_argument("--max-passes", type=int, default=MAX_PASSES)
@@ -1289,7 +1353,11 @@ def main(argv: list[str] | None = None) -> int:
         if not seed.is_dir() or not any(answer_dirs([seed])):
             ap.error(f"--seed {seed} must contain at least one manifest.jsonl and results.jsonl pair")
     if args.target == "colab":
+        if args.rtx5090_pair:
+            ap.error("--rtx5090-pair requires --target cloudrift")
         gpus = [g for g in args.gpus.split(",") if g]
+    elif args.rtx5090_pair:
+        gpus = ["2x RTX 5090"]
     else:
         caps = {"RTX PRO 6000": args.max_usd_per_hour, "L40S": args.max_usd_per_hour_l40s}
         gpus = [gpu for gpu, cap in caps.items() if cap > 0]
@@ -1337,6 +1405,7 @@ def main(argv: list[str] | None = None) -> int:
         # Leave time for a last fetch before the VM powers off, even if the boot marker never arrives.
         wall_s = 60 * (vm_deadline - min(5, (vm_deadline - run_deadline) / 2))
         target = CloudRiftTarget(args.session, files, log, args.max_usd_per_hour, args.max_usd_per_hour_l40s, wall_s)
+        target.pair = args.rtx5090_pair
         if args.all:
             target.reconnect_until = time.time() + 60 * max(16 * 60, vm_deadline + 60)
     dest = out / RESULTS
