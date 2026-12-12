@@ -1,0 +1,22 @@
+src/evalkit/external/opb_side.py
+  s_b13eaeeeb7badc::t_c15e21c421896d 113,115-119,200-201
+tests/evalkit/test_omni_parse_bench.py
+  s_b13eaeeeb7badc::t_c15e21c421896d 15,35-40
+  s_b13eaeeeb7badc::t_75e98637d99d82 41-42
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "e1c254d11fdb9fd39b00d4d9b3a115caa3b6f538",
+  "prompts": {},
+  "sessions": {
+    "s_b13eaeeeb7badc": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2691b-9c38-7842-b424-e367f110c7d6",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Rohith <rohithreddyrohi18@gmail.com>"
+    }
+  }
+}
