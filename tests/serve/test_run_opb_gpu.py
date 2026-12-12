@@ -389,6 +389,15 @@ def test_checkpoint_survives_interrupted_repack(tmp_path, monkeypatch):
         assert json.load(tf.extractfile("run/host_summary.json")) == summary
 
 
+def test_cloudrift_direct_ssh_only_on_ready_public_vm():
+    info = {"host_address": "example", "status": "Active", "port_mappings": [], "virtual_machines": [{"ready": False}]}
+    assert gpu.ssh_endpoint(info) is None
+    info["virtual_machines"][0]["ready"] = True
+    assert gpu.ssh_endpoint(info) == ("example", 22)
+    info["port_mappings"] = [[22, 60012]]
+    assert gpu.ssh_endpoint(info) == ("example", 60012)
+
+
 def test_cloudrift_start_releases_ssh_pipes_before_job_finishes(tmp_path, monkeypatch):
     t = gpu.CloudRiftTarget("opb", {}, tmp_path / "launch.log", 2, 0, 60)
     t.addr = ("test", 1234)

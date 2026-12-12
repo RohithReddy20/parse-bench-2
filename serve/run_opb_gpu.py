@@ -1017,6 +1017,19 @@ def active_instances(listed: list[dict]) -> list[dict]:
     return [i for i in listed if not i.get("resources_released") and str(i.get("status", "")).lower() not in gone]
 
 
+def ssh_endpoint(info: dict) -> tuple[str, int] | None:
+    """CloudRift uses a mapped SSH port on shared addresses and native port 22 on a ready public VM."""
+    host = info.get("host_address")
+    if not host:
+        return None
+    ports = {int(a): int(b) for a, b in (info.get("port_mappings") or [])}
+    if 22 in ports:
+        return host, ports[22]
+    if not ports and info.get("status") == "Active" and any(vm.get("ready") for vm in info.get("virtual_machines", [])):
+        return host, 22
+    return None
+
+
 def ssh_options(port: int, scp: bool = False) -> list[str]:
     return ["-P" if scp else "-p", str(port), "-i", str(Path.home() / ".ssh" / "id_ed25519"),
             "-o", "ConnectTimeout=30", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=accept-new",
@@ -1088,9 +1101,8 @@ class CloudRiftTarget:
             r = self.cli("instance", "inspect", self.instance_id, "--json")
             try:
                 info = json.loads(r.stdout)
-                ports = {int(a): int(b) for a, b in (info.get("port_mappings") or [])}
-                if info.get("host_address") and 22 in ports:
-                    self.addr = (info["host_address"], ports[22])
+                self.addr = ssh_endpoint(info)
+                if self.addr:
                     self.save_instance()
                     return
             except (ValueError, AttributeError):
