@@ -1,0 +1,23 @@
+docs/results/2026-12-12-opb-pilot.md
+  s_b13eaeeeb7badc::t_fe8f53c3ddb9fc 3-4,11,13,19-20
+docs/results/2026-12-12-opb-full.md
+  s_b13eaeeeb7badc::t_fe8f53c3ddb9fc 1-61
+docs/results/2026-12-04-opb-plan.md
+  s_b13eaeeeb7badc::t_fe8f53c3ddb9fc 3
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "52967cb93d58c1dbdffbcd7ef953bdf4715706d7",
+  "prompts": {},
+  "sessions": {
+    "s_b13eaeeeb7badc": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2691b-9c38-7842-b424-e367f110c7d6",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Rohith <rohithreddyrohi18@gmail.com>"
+    }
+  }
+}
