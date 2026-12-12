@@ -12,6 +12,7 @@ import pytest
 from docparse.core.config import Config
 from docparse.core.ir import Box, Candidate, Document, LayoutItem, Page, Region
 from evalkit.external import omni_parse_bench as opb
+from evalkit.external.opb_side import _scores
 
 OPB_PS = {"Text", "Title", "Section-header", "Page-header", "Page-footer", "List-item", "Caption", "Footnote",
           "Formula", "Code", "Table", "Picture", "Chart"}  # fmt: skip
@@ -29,6 +30,14 @@ def _page(items, w=612.0, h=792.0, md="Hello world\n"):
 
 def _item(t, x0, y0, x1, y1, md="x"):
     return LayoutItem(type=t, label="text", md=md, bbox=Box(x0=x0, y0=y0, x1=x1, y1=y1))
+
+
+def test_headline_averages_unrounded_family_rates():
+    # Averaging the displayed rates would give 91.10 for these published verdicts.
+    scores = _scores({"text": [7313, 8499], "tables": [4925, 5386], "layout": [2302, 2403]})
+    assert scores["headline"] == 91.09
+    assert scores["text"] == 86.05
+    assert _scores({"tables": [1, 3], "layout": [0, 0], "format": [0, 1]})["headline"] == 33.33
 
 
 def test_labels_cover_every_item_type_and_map_to_opb_labels():

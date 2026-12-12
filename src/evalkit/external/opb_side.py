@@ -19,9 +19,6 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
-os.environ.setdefault("OMP_NUM_THREADS", "1")
-os.cpu_count = lambda: 1  # the MacBook rule: nothing in this process may size a pool from the core count
-
 
 def _markdown():
     try:
@@ -113,10 +110,13 @@ HEADLINE = ("text", "tables", "layout")
 def _scores(counts: dict[str, list[int]]) -> dict:
     """Pass rates (percent) per family from `{family: [passed, tests]}`, and the headline: the mean of the headline
     families present, OPB's rule."""
-    fam = {f: round(100.0 * p / n, 2) for f, (p, n) in counts.items() if n}
+    fam = {f: p / n for f, (p, n) in counts.items() if n}
     head = [fam[f] for f in HEADLINE if f in fam]
-    return {"headline": round(sum(head) / len(head), 2) if head else None, **fam,
-            "tests": {f: n for f, (_, n) in counts.items()}}  # fmt: skip
+    return {
+        "headline": round(sum(head) / len(head) * 100, 2) if head else None,
+        **{f: round(rate * 100, 2) for f, rate in fam.items()},
+        "tests": {f: n for f, (_, n) in counts.items()},
+    }
 
 
 def report(run_dir: Path, dataset: Path, ids_path: Path, seen_path: Path, out: Path) -> None:
@@ -197,4 +197,6 @@ def main(argv: list[str]) -> int:
 
 
 if __name__ == "__main__":
+    os.environ.setdefault("OMP_NUM_THREADS", "1")
+    os.cpu_count = lambda: 1  # Keep pool sizing single-threaded in the isolated scorer process.
     raise SystemExit(main(sys.argv[1:]))
