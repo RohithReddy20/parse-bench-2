@@ -1,0 +1,21 @@
+serve/run_opb_gpu.py
+  s_b13eaeeeb7badc::t_8a70139d152546 45,1073-1077
+tests/serve/test_run_opb_gpu.py
+  s_b13eaeeeb7badc::t_8a70139d152546 357-375
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "1d4332f014850f93ee77b027e57d4606e33e2e4b",
+  "prompts": {},
+  "sessions": {
+    "s_b13eaeeeb7badc": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2691b-9c38-7842-b424-e367f110c7d6",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Rohith <rohithreddyrohi18@gmail.com>"
+    }
+  }
+}
