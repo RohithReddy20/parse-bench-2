@@ -27,12 +27,12 @@ then `omni_parse_bench write`. What comes back is text: `outputs.json`, every pa
 Mac grades with `omni_parse_bench grade` (OPB's own scorer, one thread). Qwen3.8-27B-FP8 needs a card of 44 GB or
 more: on a smaller one its calls are deferred and reported, and a short run on a bigger card with `--seed` ends them.
 
-Teardown. A `finally` releases the GPU whenever the assign or rent step was reached, on success, on any error, on
-Ctrl-C, SIGTERM and SIGHUP (ignored while the release runs): Colab `colab stop` until `colab usage` shows no active
-assignment; CloudRift `rift instance terminate` until `rift instance list` shows no active instance. The host also
-arms a dead-man switch (`--vm-deadline-min`: Colab unassigns itself, a CloudRift VM powers off) and the Mac kills
-the remote call at its wall limit. Exit codes: 0 every page written, 1 results missing or incomplete, 2 pre-flight
-refused, 3 the release was not confirmed (the GPU may still bill: the message names the command to run).
+The host publishes a checkpoint after each pass that adds answers. CloudRift runs detached and the Mac copies
+checkpoints while connected. Repeat --seed to reuse answers from multiple runs. A finally block attempts release
+on completion, errors, Ctrl-C, SIGTERM and SIGHUP. Keep the launcher running and reconnect before the VM deadline.
+On Colab the timer unassigns the runtime. On CloudRift it powers off the VM and the Mac must still terminate the
+rental. A full run retries through a control API outage for at least 16 hours from launch. The timer cannot cap
+charges. Exit codes are 0 for complete, 1 for incomplete, 2 for refused and 3 for unconfirmed release.
 """
 
 from __future__ import annotations
@@ -49,6 +49,7 @@ import sys
 import tarfile
 import threading
 import time
+from collections import Counter
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
@@ -61,6 +62,7 @@ ATTENTION_TRANSFORMERS = "5.22.2"  # the runtime string of OCRia-1's attention c
 BUNDLE = ("src", "serve", "configs", "pyproject.toml", "uv.lock", "README.md")
 WORK = {"colab": "/content/opb", "cloudrift": "/home/riftuser/opb"}
 RESULTS = "opb_results.tar.gz"
+MAX_PASSES = 8
 SSH_KEY_NAME = "fable90"  # the key registered with CloudRift; its private half is ~/.ssh/id_ed25519
 CLOUDRIFT_IMAGE = "https://cloud-images.ubuntu.com/noble/current/noble-server-cloudimg-amd64.img"
 SHOWN = ("OPB-", "===", "Traceback", "Error")  # remote log lines echoed on the Mac
@@ -137,60 +139,63 @@ class Gpu:
     mem_gb: int
     usd_h: float  # CloudRift price per hour of one GPU (0 on Colab)
     cu_h: float  # Colab compute units per hour (0 on CloudRift)
-    reader_s: float  # one Chandra-OCR-2 or OCRia-1 page read at full concurrency
+    chandra_s: float
+    ocria_s: float
     qwen_s: float  # one Qwen3.8-27B-FP8 Tier-2 read at full concurrency (0: the card cannot serve it)
     workers: int  # plan and write workers the host's CPUs and RAM allow (the host computes the real number)
     setup_min: float  # assign or rent to environments ready
     basis: str
+    pp_s: float = 0.3  # prior detector estimate from Heron on Apple MPS
+    heron_s: float = 0.3
+    attention_s: float = 7.5  # prior estimate from 524 attention calls on a Modal A10G
+    plan_s: float = 2.0  # assumed CPU seconds per page and worker
 
 
 GPUS = {
-    "L4": Gpu(24, 0.0, 2.73, 4.5, 0.0, 7, 6.0,
+    "L4": Gpu(24, 0.0, 2.73, 4.5, 4.5, 0.0, 7, 6.0,
               "2.73 CU/h and 6 min boot measured (Gate 1, 2026-12-03); reader from granite-vision-4b's 3.55 s per "
               "page there, scaled to OCRia-1's 2,252 output tokens; 12,288-token context"),
-    "A100": Gpu(40, 0.0, 8.2, 3.6, 0.0, 11, 6.0,
+    "A100": Gpu(40, 0.0, 8.2, 3.6, 3.6, 0.0, 11, 6.0,
                 "reader measured: OCRia-1 own run, 4,247 pages in 4.26 GPU-hours on an A100-40GB (2026-11-25); "
                 "CU/h not measured (Gate 1's 6.0 assumption times the L4's measured/assumed 1.37)"),
-    "RTX PRO 6000": Gpu(96, 2.00, 0.0, 1.5, 7.0, 6, 10.0,
-                        "$2.00/h (2026-12-04); reader: Chandra-OCR-2 at 1,540 tokens/s (2026-11-26) over 2,252 "
-                        "tokens a page; Qwen3.8: 7 to 10 arbiter calls a minute (2026-12-02)"),
-    "L40S": Gpu(48, 0.66, 0.0, 3.1, 14.5, 6, 10.0,
-                "$0.66/h (13.6 min for $0.15, 2026-12-03); speeds are the RTX PRO 6000's scaled by memory "
-                "bandwidth (864 against 1,792 GB/s), not measured"),
+    "RTX PRO 6000": Gpu(96, 2.00, 0.0, 264 / 200, 616 / 200, 820 / 113, 6, 5.0,
+                        "$2.00/h (2026-12-04 pilot); 1.32 s Chandra, 3.08 s OCRia, 7.26 s Qwen per call",
+                        pp_s=28 / 195, heron_s=12 / 49, attention_s=72 / 49, plan_s=0.75),
+    "L40S": Gpu(48, 0.66, 0.0, 3.1, 3.1, 14.5, 6, 10.0,
+                "$0.66/h (2026-12-03); speeds extrapolated before the pilot, not measured"),
 }  # fmt: skip
-# Calls per page, measured on the 200-page pilot (opb-p200, open90_v6, 2026-12-04) as cache hits plus misses of one
-# parse per page: one Chandra-OCR-2 and one OCRia-1 read a page, PP-DocLayoutV3 on 199 of 200, and Heron plus the
-# attention pass once per page whose tests read blocks. Qwen3.8: 8 form reads on 200 pages, and 21 chart reads on
-# the 79 pages whose answers were cached (a stub look-ahead cannot see a chart); that chart rate is used for all.
-PPDOC_PER_PAGE = 199 / 200
-QWEN_PER_PAGE = 8 / 200 + 21 / 79
-ATTENTION_S = 7.5  # 524 calls for about $1.20 on a Modal A10G at $1.10/h (2026-11-25), start-up included
-DETECTOR_S = 0.3  # Heron on Apple MPS (2026-11-25); PP-DocLayoutV3 is a detector of the same class
+# Both host_summary.json files from opb-gpu-p200 and opb-gpu-p200-tail, including retries and chart samples.
+PPDOC_PER_PAGE = 195 / 200
+QWEN_PER_PAGE = (42 + 54 + 17) / 200
 LOAD_MIN = 3.0  # one vLLM server, weights downloaded (Gate 1: 1.8 to 5.4 min)
-PLAN_S_PER_PAGE = 2.0  # CPU seconds per page and worker for one plan or write sweep: assumed, the host logs it
-SWEEPS = 3.5  # passes 1 and 2 over every page, later passes over the pending ones, then the write
-PACK_MIN = 2.0  # pack, pull and release
+SWEEPS = 4.0  # first two passes, the shrinking pending set, and the final write
+PACK_MIN = 4.0  # checkpoint overhead, final pull and release (estimate)
 TAIL_GPU = "RTX PRO 6000"  # where deferred Qwen3.8 calls are finished
 
 
-def estimate(pages: int, blocks: int, gpu: str) -> dict[str, Any]:
+def estimate(pages: int, blocks: int, gpu: str, seeded: Counter[str] | None = None) -> dict[str, Any]:
     """Calls, minutes and cost of one host run over `pages` pages of which `blocks` have layout tests."""
     g = GPUS[gpu]
-    qwen = round(pages * QWEN_PER_PAGE)
     calls = {"chandra-ocr-2/ocr-layout": pages, "ocria-1/page": pages,
              "pp-doclayout-v3/detect": round(pages * PPDOC_PER_PAGE), "heron/detect": blocks,
-             "ocria-1/attention": blocks, "qwen3.8": qwen}  # fmt: skip
+             "ocria-1/attention": blocks, "qwen3.8": round(pages * QWEN_PER_PAGE)}  # fmt: skip
+    if seeded:
+        calls = {key: max(0, n - seeded[key]) for key, n in calls.items()}
+    qwen = calls["qwen3.8"]
     fits = g.mem_gb >= MODELS["Qwen3.8-27B-FP8"].min_gpu_gb
-    gpu_s = 2 * pages * g.reader_s + (calls["pp-doclayout-v3/detect"] + blocks) * DETECTOR_S + blocks * ATTENTION_S
+    gpu_s = calls["chandra-ocr-2/ocr-layout"] * g.chandra_s + calls["ocria-1/page"] * g.ocria_s
+    gpu_s += calls["pp-doclayout-v3/detect"] * g.pp_s + calls["heron/detect"] * g.heron_s
+    gpu_s += calls["ocria-1/attention"] * g.attention_s
     gpu_s += qwen * g.qwen_s if fits else 0.0
-    load = (3 if fits else 2) * LOAD_MIN * (1.0 if g.mem_gb >= BIG_CARD_GB else 1.5)
-    cpu = SWEEPS * pages * PLAN_S_PER_PAGE / g.workers / 60
+    servers = int(calls["chandra-ocr-2/ocr-layout"] > 0) + int(calls["ocria-1/page"] > 0) + int(fits and qwen > 0)
+    load = servers * LOAD_MIN * (1.0 if g.mem_gb >= BIG_CARD_GB else 1.5)
+    cpu = SWEEPS * pages * g.plan_s / g.workers / 60
     wall = g.setup_min + load + gpu_s / 60 + cpu + PACK_MIN
     out = {"gpu": gpu, "calls": calls, "gpu_min": gpu_s / 60, "load_min": load, "cpu_min": cpu, "wall_min": wall,
            "usd": wall / 60 * g.usd_h, "cu": wall / 60 * g.cu_h, "deferred_qwen": 0 if fits else qwen}  # fmt: skip
     if not fits:
         t = GPUS[TAIL_GPU]
-        tail = t.setup_min + LOAD_MIN + qwen * t.qwen_s / 60 + 2 * pages * PLAN_S_PER_PAGE / t.workers / 60 + PACK_MIN
+        tail = t.setup_min + LOAD_MIN + qwen * t.qwen_s / 60 + 2 * pages * t.plan_s / t.workers / 60 + PACK_MIN
         out["tail_min"], out["tail_usd"] = tail, tail / 60 * t.usd_h
     return out
 
@@ -475,9 +480,20 @@ def result_files(base: Path) -> Iterator[Path]:
 
 
 def pack(base: Path, out: Path) -> None:
-    with tarfile.open(out, "w:gz") as tf:
-        for p in result_files(base):
-            tf.add(p, arcname=f"{base.name}/{p.relative_to(base)}")
+    """Keep the previous archive readable while publishing the next one, including during an SCP transfer."""
+    tmp = out.with_suffix(".part")
+    try:
+        with tarfile.open(tmp, "w:gz", compresslevel=1) as tf:
+            for p in result_files(base):
+                tf.add(p, arcname=f"{base.name}/{p.relative_to(base)}")
+        tmp.replace(out)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def checkpoint(base: Path, out: Path, summary: dict) -> None:
+    (base / "host_summary.json").write_text(json.dumps(summary, indent=1), encoding="utf-8")
+    pack(base, out)
 
 
 def _selection_args(args: argparse.Namespace) -> list[str]:
@@ -493,7 +509,7 @@ def host_main(argv: list[str]) -> int:
     ap.add_argument("--vllm", default="vllm", help="the vllm executable (its own venv)")
     ap.add_argument("--out", type=Path, required=True, help="the results archive")
     ap.add_argument("--seed", type=Path, help="answers of an earlier run, imported before the first pass")
-    ap.add_argument("--max-passes", type=int, default=6)
+    ap.add_argument("--max-passes", type=int, default=MAX_PASSES)
     ap.add_argument("--run-deadline-min", type=float, default=600.0, help="no new pass or model after this")
     ap.add_argument("--workers", type=int, default=0, help="plan/write workers (0: from the CPUs and RAM)")
     args = ap.parse_args(argv)
@@ -531,7 +547,7 @@ def host_main(argv: list[str]) -> int:
         print(f"OPB-SEED {import_answers(args.seed, cache)} answers imported from {args.seed}", flush=True)
     pool = WarmPool(args.vllm, gpu_name, gpu_gb, base / "logs")
     summary: dict[str, Any] = {"gpu": gpu_name, "gpu_gb": round(gpu_gb), "workers": workers, "passes": [],
-                               "deferred": {}}  # fmt: skip
+                               "deferred": {}, "finished": False}  # fmt: skip
     pending: list[str] = []
     try:
         for n in range(1, args.max_passes + 1):
@@ -578,7 +594,13 @@ def host_main(argv: list[str]) -> int:
                                             "new": added}  # fmt: skip
                 print(f"OPB-RUNNER {runner}: {stats.done + stats.skipped}/{stats.total} answered, {stats.failed} "
                       f"failed, {added} new in the cache, {stats.seconds:.0f} s", flush=True)  # fmt: skip
-            if not added_pass:
+            if added_pass:
+                try:
+                    checkpoint(base, args.out, summary)
+                    print(f"OPB-CHECKPOINT pass {n}", flush=True)
+                except (OSError, tarfile.TarError) as exc:
+                    print(f"OPB-CHECKPOINT-FAILED pass {n}: {exc}", flush=True)
+            else:
                 print(f"OPB-STALLED pass {n} added no answer (deferred: {summary['deferred']})", flush=True)
                 break
             if time.monotonic() > deadline:
@@ -591,8 +613,7 @@ def host_main(argv: list[str]) -> int:
         pool.close()  # the GPU is idle from here on: the write and the pack are CPU work
     write = subprocess.run([*harness, "write", *named, *sel, "--workers", str(workers)]).returncode
     summary["finished"] = write == 0 and not summary["deferred"] and "loop_error" not in summary
-    (base / "host_summary.json").write_text(json.dumps(summary, indent=1), encoding="utf-8")
-    pack(base, args.out)
+    checkpoint(base, args.out, summary)
     size = args.out.stat().st_size / 1e6
     print(f"OPB-{'FINISHED' if summary['finished'] else 'INCOMPLETE'} write exit {write}, deferred "
           f"{summary['deferred']}; results {args.out} ({size:.1f} MB)", flush=True)  # fmt: skip
@@ -600,6 +621,11 @@ def host_main(argv: list[str]) -> int:
 
 
 # ---------------------------------------------------------------------------------------------------- boot files
+
+DISK_CHECK = r"""free_kib=$(df -Pk "__WORK__" | awk 'NR == 2 { print $4 }')
+[[ "$free_kib" =~ ^[0-9]+$ ]] || fail "cannot measure free space in __WORK__"
+(( free_kib >= 95 * 1024 * 1024 )) || fail "need 95 GiB free in __WORK__, have $((free_kib / 1024 / 1024)) GiB"
+"""
 
 HOST_SH = r"""#!/usr/bin/env bash
 # Generated by serve/run_opb_gpu.py: the two environments, then the OmniParseBench loop on this GPU host.
@@ -685,6 +711,7 @@ set -u
 say() { echo "OPB-BOOT $(date +%T) $*"; }
 fail() { echo "OPB-BOOT-FAILED $*"; echo "OPB-BOOT-END 1"; exit 1; }
 ( sleep $((60 * __VM_DEADLINE__)); echo "OPB-DEADMAN powering off"; sudo shutdown -h now ) > /dev/null 2>&1 &
+__DISK_CHECK__
 APT="sudo DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a apt-get -o DPkg::Lock::Timeout=300 -o Acquire::Retries=3"
 for M in https://mirrors.ocf.berkeley.edu/ubuntu https://mirror.math.princeton.edu/pub/ubuntu; do
   if curl -s -m 15 -o /dev/null "$M/dists/noble/InRelease"; then
@@ -713,18 +740,48 @@ def _skip_caches(info: tarfile.TarInfo) -> tarfile.TarInfo | None:
     return None if "__pycache__" in parts or info.name.endswith((".pyc", ".DS_Store")) else info
 
 
-def _answers_only(info: tarfile.TarInfo) -> tarfile.TarInfo | None:
-    return info if info.isdir() or info.name.endswith(("/manifest.jsonl", "/results.jsonl")) else None
+def answer_dirs(seeds: list[Path]) -> Iterator[Path]:
+    for seed in seeds:
+        for d in sorted(seed.iterdir()):
+            if (d / "manifest.jsonl").is_file() and (d / "results.jsonl").is_file():
+                yield d
 
 
-def build_bundle(dest: Path, seed: Path | None = None) -> Path:
+def seed_counts(seeds: list[Path], page_ids: set[str]) -> Counter[str]:
+    """Estimate reuse by page and prompt. The host still requires an exact model-call key."""
+    counts: Counter[str] = Counter()
+    seen: set[str] = set()
+    for d in answer_dirs(seeds):
+        ok = set()
+        with (d / "results.jsonl").open(encoding="utf-8") as fh:
+            for line in fh:
+                try:
+                    row = json.loads(line)
+                except json.JSONDecodeError:
+                    continue  # interrupted run, as in run_manifest._read_results
+                if row.get("ok"):
+                    ok.add(row["key"])
+        with (d / "manifest.jsonl").open(encoding="utf-8") as fh:
+            for line in fh:
+                row = json.loads(line)
+                if row["key"] in seen or row["key"] not in ok or row.get("meta", {}).get("page_id") not in page_ids:
+                    continue
+                seen.add(row["key"])
+                prompt = row["call"]["prompt_id"]
+                counts["qwen3.8" if prompt.startswith("qwen/") else prompt] += 1
+    return counts
+
+
+def build_bundle(dest: Path, seeds: list[Path] | None = None) -> Path:
     """The source the host runs (working tree, so uncommitted files go too) and the seed answers, as one tar.xz."""
     dest.parent.mkdir(parents=True, exist_ok=True)
     with tarfile.open(dest, "w:xz") as tf:
         for rel in BUNDLE:
             tf.add(ROOT / rel, arcname=f"repo/{rel}", filter=_skip_caches)
-        if seed is not None:
-            tf.add(seed, arcname="seed", filter=_answers_only)
+        # Multiple runs can have the same pass names. Keep each manifest paired with its own results.
+        for i, d in enumerate(answer_dirs(seeds or [])):
+            for filename in ("manifest.jsonl", "results.jsonl"):
+                tf.add(d / filename, arcname=f"seed/{i}-{d.name}/{filename}", recursive=False)
     return dest
 
 
@@ -750,7 +807,8 @@ def build_boot_files(args: argparse.Namespace, out: Path, run_deadline: float, v
         compile(boot, "opb_colab_boot.py", "exec")
         files["boot"] = out / "opb_colab_boot.py"
     else:
-        boot = RIFT_BOOT_SH.replace("__WORK__", work).replace("__VM_DEADLINE__", str(int(vm_deadline)))
+        boot = RIFT_BOOT_SH.replace("__DISK_CHECK__", DISK_CHECK).replace("__WORK__", work)
+        boot = boot.replace("__VM_DEADLINE__", str(int(vm_deadline)))
         files["boot"] = out / "rift_boot.sh"
     files["boot"].write_text(boot, encoding="utf-8")
     return files
@@ -916,6 +974,16 @@ class CloudRiftTarget:
         self.cli, self.sleep, self.real_cli = cli or _cli("rift"), sleep, cli is None
         self.instance_id: str | None = None
         self.addr: tuple[str, int] | None = None
+        self.state = log.parent / "instance.json"
+        self.local_checkpoint = log.with_suffix(".tar.gz")
+        self.reconnect_until = 0.0  # extended only for a full run when the control API is unreachable
+
+    def save_instance(self) -> None:
+        """Only the information needed for manual recovery after a launcher crash. Never save credentials."""
+        info = {"id": self.instance_id, "session": self.session, "ssh": self.addr, "log": str(self.log)}
+        tmp = self.state.with_suffix(".tmp")
+        tmp.write_text(json.dumps(info, indent=2), encoding="utf-8")
+        tmp.replace(self.state)
 
     def instances(self) -> list[dict] | None:
         """`rift instance list --json`, or None when it failed (never read as "no instance")."""
@@ -948,6 +1016,8 @@ class CloudRiftTarget:
                      "--with-public-ip", "--name", self.session, "--image", CLOUDRIFT_IMAGE, timeout=300)  # fmt: skip
         ids = re.findall(r"^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$", r.stdout, re.M)
         self.instance_id = ids[0] if ids else None
+        if self.instance_id:
+            self.save_instance()
         if r.returncode or not self.instance_id:
             raise RuntimeError(f"rent failed: {(r.stdout + r.stderr).strip()[-300:]}")
         for _ in range(60):  # the address and the port mapped to 22
@@ -957,6 +1027,7 @@ class CloudRiftTarget:
                 ports = {int(a): int(b) for a, b in (info.get("port_mappings") or [])}
                 if info.get("host_address") and 22 in ports:
                     self.addr = (info["host_address"], ports[22])
+                    self.save_instance()
                     return
             except (ValueError, AttributeError):
                 pass
@@ -967,14 +1038,17 @@ class CloudRiftTarget:
         assert self.addr is not None
         host, port = self.addr
         try:
-            return subprocess.run(["ssh", *ssh_options(port), f"riftuser@{host}", command], capture_output=True,
-                                  text=True, timeout=timeout)  # fmt: skip
+            # text=True translates bare CR to LF, making our line count disagree with remote tail -n.
+            r = subprocess.run(["ssh", *ssh_options(port), f"riftuser@{host}", command], capture_output=True,
+                               timeout=timeout)  # fmt: skip
+            return subprocess.CompletedProcess(r.args, r.returncode, r.stdout.decode(errors="replace"),
+                                               r.stderr.decode(errors="replace"))  # fmt: skip
         except subprocess.TimeoutExpired:
             return subprocess.CompletedProcess([], 124, "", "ssh timed out")
 
-    def scp(self, src: str, dst: str) -> bool:
+    def scp(self, src: str, dst: str, attempts: int = 4) -> bool:
         assert self.addr is not None
-        for _ in range(4):
+        for _ in range(attempts):
             try:
                 r = subprocess.run(["scp", *ssh_options(self.addr[1], scp=True), src, dst], capture_output=True,
                                    text=True, timeout=900)  # fmt: skip
@@ -996,10 +1070,16 @@ class CloudRiftTarget:
             if not self.scp(str(f), f"riftuser@{host}:opb/{f.name}"):
                 raise RuntimeError(f"upload of {f.name} failed")
         env = " ".join(f"{k}={os.environ[k]}" for k in ("HF_TOKEN",) if os.environ.get(k))
-        self.ssh(f"cd opb && nohup env {env} bash rift_boot.sh > opb.log 2>&1 < /dev/null &")
-        lines, finished, t0 = 0, False, time.monotonic()
+        if self.ssh(f"cd opb && nohup env {env} bash rift_boot.sh > opb.log 2>&1 < /dev/null &").returncode:
+            raise RuntimeError("could not confirm remote start")
+        return self.monitor()
+
+    def monitor(self) -> bool:
+        # The VM's clock keeps moving while the laptop is asleep.
+        lines, finished, until = 0, False, time.time() + self.wall_s
+        pending_copy = False
         with self.log.open("a", encoding="utf-8") as fh:
-            while time.monotonic() - t0 < self.wall_s:
+            while time.time() < until:
                 r = self.ssh(f"tail -n +{lines + 1} opb/opb.log", timeout=60)
                 if r.returncode == 0 and r.stdout:
                     for raw in r.stdout.split("\n")[:-1]:  # newline-terminated only; do not split on tqdm '\r'
@@ -1009,29 +1089,70 @@ class CloudRiftTarget:
                         if any(k in line for k in SHOWN):
                             print(line.rstrip()[:400], flush=True)
                         finished = finished or "OPB-FINISHED" in line
+                        if line.startswith("OPB-CHECKPOINT pass "):
+                            pending_copy = True
                         if "OPB-BOOT-END" in line:
                             return finished
                 fh.flush()
+                if pending_copy and r.returncode == 0 and self.download(self.local_checkpoint, attempts=1):
+                    pending_copy = False
+                    print(f"Saved checkpoint: {self.local_checkpoint}", flush=True)
                 self.sleep(20)
-        raise TimeoutError(f"the remote run passed the {self.wall_s / 60:.0f} min wall limit")
+        print(f"Remote wall limit reached ({self.wall_s / 60:.0f} min), retrieving the last archive", flush=True)
+        return False
+
+    def download(self, dest: Path, attempts: int = 4) -> bool:
+        if not self.addr:
+            return False
+        tmp = dest.with_suffix(".part")
+        try:
+            if not self.scp(f"riftuser@{self.addr[0]}:opb/{RESULTS}", str(tmp), attempts):
+                return False
+            if not tmp.stat().st_size:
+                return False
+            tmp.replace(dest)
+            return True
+        finally:
+            tmp.unlink(missing_ok=True)
 
     def fetch(self, dest: Path) -> bool:
-        return self.addr is not None and self.scp(f"riftuser@{self.addr[0]}:opb/{RESULTS}", str(dest))
+        while not self.download(dest):
+            if time.time() >= self.reconnect_until or self.instances() is not None:
+                if not self.local_checkpoint.exists():
+                    return False
+                print("Final download failed. Using the last local checkpoint.", flush=True)
+                self.local_checkpoint.replace(dest)
+                return True
+            self.sleep(30)
+        self.local_checkpoint.unlink(missing_ok=True)
+        return True
 
     def release(self, tries: int = 45, wait_s: float = 8.0) -> bool:
-        """Terminate ours (by id, and by name in case the id was never read) until no instance is active."""
-        for attempt in range(1, tries + 1):
+        """Terminate only our rental. Retain its id until the API confirms release."""
+        attempt = 0
+        while attempt < tries:
+            attempt += 1
             listed = self.instances()
             active = active_instances(listed) if listed is not None else None
-            if active is not None and not active:
-                print(f"[terminate] rift instance list: 0 active instances (check {attempt})", flush=True)
+            if self.instance_id:
+                targets = {self.instance_id}
+                if active is not None and not any(i.get("id") == self.instance_id for i in active):
+                    targets.clear()
+            else:
+                targets = {i["id"] for i in active or [] if i.get("instance_name") == self.session and i.get("id")}
+            if active is not None and not targets:
+                self.state.unlink(missing_ok=True)
+                print(f"[terminate] rental released, {len(active)} active instances (check {attempt})", flush=True)
                 return True
-            targets = {self.instance_id} if self.instance_id else set()
-            targets |= {i["id"] for i in active or [] if i.get("instance_name") == self.session and i.get("id")}
             for target in sorted(targets):
                 r = self.cli("instance", "terminate", "-y", target, timeout=180)
                 print(f"[terminate {attempt}/{tries}] {target}: exit {r.returncode}", flush=True)
-            self.sleep(wait_s)
+            if listed is None and time.time() < self.reconnect_until:
+                # A disconnected Mac cannot confirm termination. Keep retrying after Wi-Fi returns.
+                attempt -= 1
+                self.sleep(60)
+            else:
+                self.sleep(wait_s)
         return False
 
     def stuck_hint(self) -> str:
@@ -1128,7 +1249,11 @@ def finish_locally(dest: Path, name: str, import_cache: bool) -> bool:
     for p in summary["passes"]:
         print(f"  pass {p['pass']}: {p['planned']} planned, {p['pending']} pending, runners {p['runners']}")
     print(f"host: finished {summary['finished']}, deferred {summary['deferred']}")
-    print(f"next: OMP_NUM_THREADS=1 uv run --no-sync python -m evalkit.external.omni_parse_bench grade --name {name}")
+    if summary["finished"]:
+        print("next: OMP_NUM_THREADS=1 uv run --no-sync python -m evalkit.external.omni_parse_bench "
+              f"grade --name {name}")  # fmt: skip
+    else:
+        print(f"partial run: keep the original seeds and add --seed {base / 'answers'} with a new run name")
     return bool(summary["finished"])
 
 
@@ -1148,18 +1273,25 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--min-balance", type=float, default=15.0, help="Colab: refuse under this many compute units")
     ap.add_argument("--max-usd-per-hour", type=float, default=2.20, help="CloudRift RTX PRO 6000 cap")
     ap.add_argument("--max-usd-per-hour-l40s", type=float, default=1.00, help="CloudRift L40S cap")
-    ap.add_argument("--seed", type=Path, help="answers folder of an earlier GPU run (its run dir's answers/)")
-    ap.add_argument("--max-passes", type=int, default=6)
-    ap.add_argument("--run-deadline-min", type=float, default=0.0, help="0: 1.5 times the estimate, at least 60")
-    ap.add_argument("--vm-deadline-min", type=float, default=0.0, help="0: the run deadline plus 30")
+    ap.add_argument("--seed", type=Path, action="append", default=[], help="earlier run's answers/ (repeatable)")
+    ap.add_argument("--max-passes", type=int, default=MAX_PASSES)
+    ap.add_argument("--run-deadline-min", type=float, default=0.0, help="0: 1.5 times estimate, min 60 (600 for --all)")
+    ap.add_argument("--vm-deadline-min", type=float, default=0.0, help="0: run deadline plus 30 (60 for --all)")
     ap.add_argument("--session", default="opb")
     ap.add_argument("--no-import", action="store_true", help="do not put the answers in the Mac's cache")
     args = ap.parse_args(argv)
     args.name = args.name or ("opb-gpu-all" if args.all else f"opb-gpu-p{args.sample}")
-    if args.seed is not None and not args.seed.is_dir():
-        ap.error(f"--seed {args.seed} is not a folder")
-    gpus = [g for g in args.gpus.split(",") if g] if args.target == "colab" else ["RTX PRO 6000", "L40S"]
-    if any(g not in GPUS for g in gpus):
+    for seed in args.seed:
+        if not seed.is_dir() or not any(answer_dirs([seed])):
+            ap.error(f"--seed {seed} must contain at least one manifest.jsonl and results.jsonl pair")
+    if args.target == "colab":
+        gpus = [g for g in args.gpus.split(",") if g]
+    else:
+        caps = {"RTX PRO 6000": args.max_usd_per_hour, "L40S": args.max_usd_per_hour_l40s}
+        gpus = [gpu for gpu, cap in caps.items() if cap > 0]
+        if not gpus:
+            ap.error("both CloudRift price caps are disabled")
+    if not gpus or any(g not in GPUS for g in gpus):
         ap.error(f"--gpus must name some of {sorted(GPUS)}")
 
     from evalkit.external import omni_parse_bench as opb
@@ -1172,12 +1304,19 @@ def main(argv: list[str] | None = None) -> int:
     if plan_json.exists():
         p = json.loads(plan_json.read_text(encoding="utf-8"))
         print(f"last plan ({plan_json}): ready {p['ready']}, pending {p['pending']}, next pass {p['next_pass']}")
-    ests = [estimate(counts["pages"], counts["blocks"], g) for g in gpus]
+    seeded = Counter()
+    if args.seed:
+        selected = opb.select(opb.manifest(), 0 if args.all else args.sample)
+        seeded = seed_counts(args.seed, {row["page_id"] for row in selected})
+        print(f"seed: {seeded.total()} unique successful calls on selected pages; reuse assumes matching call keys")
+    ests = [estimate(counts["pages"], counts["blocks"], g, seeded) for g in gpus]
     print("calls: " + ", ".join(f"{k} {v}" for k, v in ests[0]["calls"].items()))
     for e in ests:
         print("\n".join("  " + ln for ln in format_estimate(e)))
-    run_deadline = args.run_deadline_min or max(60.0, 1.5 * ests[0]["wall_min"])
-    vm_deadline = args.vm_deadline_min or run_deadline + 30
+    run_deadline = args.run_deadline_min or max(600 if args.all else 60, 1.5 * max(e["wall_min"] for e in ests))
+    vm_deadline = args.vm_deadline_min or run_deadline + (60 if args.all else 30)
+    if run_deadline <= 0 or vm_deadline <= run_deadline or args.max_passes < 1:
+        ap.error("need positive passes and run deadline, and a later VM deadline")
     out = opb.run_dir(args.name) / "gpu"
     files = build_boot_files(args, out, run_deadline, vm_deadline)
     sizes = ", ".join(f"{p.name} {p.stat().st_size / 1e3:.0f} KB" for p in files.values())
@@ -1188,11 +1327,14 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     log = out / f"launch_{time.strftime('%Y%m%d_%H%M%S')}.log"
-    wall_s = 60 * (vm_deadline + 10)
     if args.target == "colab":
-        target: Any = ColabTarget(args.session, gpus, files, log, args.min_balance, wall_s)
+        target: Any = ColabTarget(args.session, gpus, files, log, args.min_balance, 60 * (vm_deadline + 10))
     else:
+        # Leave time for a last fetch before the VM powers off, even if the boot marker never arrives.
+        wall_s = 60 * (vm_deadline - min(5, (vm_deadline - run_deadline) / 2))
         target = CloudRiftTarget(args.session, files, log, args.max_usd_per_hour, args.max_usd_per_hour_l40s, wall_s)
+        if args.all:
+            target.reconnect_until = time.time() + 60 * max(16 * 60, vm_deadline + 60)
     dest = out / RESULTS
     rc = launch(target, dest)
     if rc == 0:

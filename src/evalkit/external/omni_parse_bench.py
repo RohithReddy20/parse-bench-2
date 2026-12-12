@@ -409,8 +409,10 @@ def _split_by_model(mdir: Path, base: Path) -> None:
     writers: dict[str, ManifestWriter] = {}
     for call, meta in read_manifest(mdir):
         alias = call.model.repo.split("/")[-1]
-        w = writers.setdefault(alias, ManifestWriter(base / f"manifest_{alias}"))
-        w.add(call, {h: (mdir / "blobs" / h).read_bytes() for h in call.inputs}, meta)
+        # Initializing a writer reads its existing manifest. Do that once per model, even on the full dataset.
+        if alias not in writers:
+            writers[alias] = ManifestWriter(base / f"manifest_{alias}")
+        writers[alias].add(call, {h: (mdir / "blobs" / h).read_bytes() for h in call.inputs}, meta)
 
 
 def _write_outputs(args: argparse.Namespace, mode: str, name: str) -> tuple[Path, int]:

@@ -8,6 +8,8 @@ import os
 import signal
 import sys
 import tarfile
+from collections import Counter
+from pathlib import Path
 
 import pytest
 from serve.run_manifest import run_manifest
@@ -153,9 +155,10 @@ def test_colab_release_stops_until_no_assignment(tmp_path):
     assert t.release() is True
     assert [c for c in cli.calls if c[0] == "stop"] == [("stop", "-s", "opb")] * 3
     never = FakeCli(lambda a, n: "Active assignments: 1" if a[0] == "usage" else "")
-    assert gpu.ColabTarget("opb", ["A100"], {}, tmp_path / "log", 15, 60, cli=never, sleep=lambda s: None).release(
-        tries=4
-    ) is False
+    assert (
+        gpu.ColabTarget("opb", ["A100"], {}, tmp_path / "log", 15, 60, cli=never, sleep=lambda s: None).release(tries=4)
+        is False
+    )
 
 
 def test_colab_preflight_refuses_low_balance_or_active_runtime(tmp_path):
@@ -222,11 +225,15 @@ def test_host_workers_from_cpus_and_ram():
 
 def test_estimate_uses_the_pilot_rates():
     e = gpu.estimate(200, 49, "RTX PRO 6000")
-    assert e["calls"] == {"chandra-ocr-2/ocr-layout": 200, "ocria-1/page": 200, "pp-doclayout-v3/detect": 199,
-                          "heron/detect": 49, "ocria-1/attention": 49, "qwen3.8": 61}  # fmt: skip
+    assert e["calls"] == {"chandra-ocr-2/ocr-layout": 200, "ocria-1/page": 200, "pp-doclayout-v3/detect": 195,
+                          "heron/detect": 49, "ocria-1/attention": 49, "qwen3.8": 113}  # fmt: skip
+    assert e["gpu_min"] * 60 == pytest.approx(264 + 616 + 28 + 12 + 72 + 341 + 388 + 91)
     assert e["deferred_qwen"] == 0 and e["cu"] == 0 and 1.0 < e["usd"] < 2.5
     a100 = gpu.estimate(2937, 686, "A100")
-    assert a100["deferred_qwen"] == 898 and a100["usd"] == 0 and a100["tail_usd"] > 0
+    assert a100["deferred_qwen"] == 1659 and a100["usd"] == 0 and a100["tail_usd"] > 0
+    full = gpu.estimate(2937, 686, "RTX PRO 6000", Counter(e["calls"]))
+    assert full["calls"]["qwen3.8"] == 1546 and full["calls"]["ocria-1/attention"] == 637
+    assert 450 < full["wall_min"] < 460
 
 
 def _call(prompt_id: str, repo: str, i: int) -> ModelCall:
@@ -257,6 +264,166 @@ def test_split_pack_and_seed_round_trip(tmp_path, monkeypatch):
     cache = Cache(tmp_path / "cache")
     assert gpu.import_answers(tmp_path / "mac" / "opb-gpu-p2" / "answers", cache) == 2
     assert cache.get(calls[1].key()).output == {"answer": "png"}
+
+
+def test_repeatable_seeds_keep_same_named_passes_and_deduplicate_estimates(mac, monkeypatch, capsys):
+    monkeypatch.setattr(opb, "manifest", lambda: [{"page_id": "p"}])
+    seeds = [mac / "first", mac / "second"]
+    for i, seed in enumerate(seeds, 1):
+        d = seed / "pass1-vllm-OCRia-1"
+        writer = ManifestWriter(d)
+        call = _call("ocria-1/page", "llamaindex/OCRia-1", i)
+        writer.add(call, {call.inputs[0]: b"png"}, {"page_id": "p"})
+        run_manifest(d, d / "results.jsonl", lambda c, blobs: {"answer": "page"})
+    assert gpu.seed_counts([*seeds, *seeds], {"p"}) == {"ocria-1/page": 2}
+    assert not gpu.seed_counts(seeds, {"different-page"})
+    assert (
+        gpu.main(
+            [
+                "--target",
+                "cloudrift",
+                "--all",
+                "--seed",
+                str(seeds[0]),
+                "--seed",
+                str(seeds[1]),
+                "--max-usd-per-hour-l40s",
+                "0",
+            ]
+        )
+        == 0
+    )
+    out = capsys.readouterr().out
+    assert "2 unique successful" in out and "L40S" not in out and "run deadline 600 min" in out
+    boot = mac / "runs" / "opb-gpu-all" / "gpu"
+    host = (boot / "host.sh").read_text()
+    assert "--max-passes 8" in host and "--seed /home/riftuser/opb/seed" in host
+    with tarfile.open(boot / "bundle.tar.xz") as tf:
+        assert not any("blobs/" in name for name in tf.getnames())
+        tf.extractall(mac / "unpack", filter="data")
+    assert gpu.import_answers(mac / "unpack" / "seed", Cache(mac / "cache")) == 2
+
+
+def test_host_answers_are_recoverable_before_the_next_pass(tmp_path, monkeypatch):
+    monkeypatch.setenv("DOCPARSE_DATA", str(tmp_path))
+    monkeypatch.setenv("DOCPARSE_OCRIA_DIR", str(tmp_path))
+    (tmp_path / "ocria_grounding").mkdir()
+    (tmp_path / "ocria_grounding/layout.py").touch()
+    monkeypatch.setattr(gpu, "gpu_info", lambda: ("test", 96))
+    monkeypatch.setattr(gpu.WarmPool, "executor", lambda *args: (lambda c, blobs: {"answer": "ok"}, 1))
+    base, out = opb.run_dir("test"), tmp_path / gpu.RESULTS
+    call = _call("ocria-1/page", "llamaindex/OCRia-1", 1)
+
+    def harness(cmd):
+        if "plan" in cmd:
+            if "--only" in cmd:
+                raise KeyboardInterrupt  # abort before final write and pack
+            writer = ManifestWriter(base / "manifest")
+            writer.add(call, {call.inputs[0]: b"png"}, {"page_id": "p"})
+            opb._split_by_model(base / "manifest", base)
+            plan = {"pages": 1, "errors": [], "per_page": {"p": {"pending": True}}, "next_pass": {"ocria": 1}}
+            (base / "plan.json").write_text(json.dumps(plan))
+        return gpu.subprocess.CompletedProcess(cmd, 0)
+
+    monkeypatch.setattr(gpu.subprocess, "run", harness)
+    with pytest.raises(KeyboardInterrupt):
+        gpu.host_main(["--name", "test", "--workers", "1", "--out", str(out)])
+    with tarfile.open(out) as tf:
+        tf.extractall(tmp_path / "recovered", filter="data")
+    recovered = tmp_path / "recovered/test"
+    summary = json.loads((recovered / "host_summary.json").read_text())
+    assert not summary["finished"] and len(summary["passes"]) == 1
+    assert gpu.import_answers(recovered / "answers", Cache(tmp_path / "other-cache")) == 1
+
+
+def test_checkpoint_survives_interrupted_repack(tmp_path, monkeypatch):
+    base = tmp_path / "run"
+    base.mkdir()
+    out = tmp_path / gpu.RESULTS
+    summary = {"passes": [{"pass": 1}], "finished": False, "deferred": {}}
+    gpu.checkpoint(base, out, summary)
+
+    def fail(*args, **kwargs):
+        raise OSError("out of disk space")
+
+    monkeypatch.setattr(tarfile.TarFile, "add", fail)
+    with pytest.raises(OSError):
+        gpu.checkpoint(base, out, {**summary, "finished": True})
+    assert not out.with_suffix(".part").exists()
+    with tarfile.open(out) as tf:
+        assert json.load(tf.extractfile("run/host_summary.json")) == summary
+
+
+def test_cloudrift_poll_counts_real_newlines_and_recovers_from_disconnect(tmp_path, monkeypatch):
+    t = gpu.CloudRiftTarget("opb", {}, tmp_path / "launch.log", 2, 0, 60, sleep=lambda s: None)
+    t.addr = ("test", 1234)
+    replies = iter(
+        [
+            (0, b"x\ry\rz\nOPB-CHECKPOINT pass 1\nprogress\r"),
+            (255, b""),
+            (0, b"progress\rdone\nOPB-FINISHED\nOPB-BOOT-END 0\n"),
+        ]
+    )
+    offsets = []
+
+    def run(cmd, **kwargs):
+        assert cmd[0] == "ssh" and not kwargs.get("text")
+        offsets.append(cmd[-1].split()[2])
+        code, stdout = next(replies)
+        return gpu.subprocess.CompletedProcess(cmd, code, stdout, b"")
+
+    def copy(src, dst, attempts):
+        Path(dst).write_bytes(b"good" if attempts == 1 else b"partial")
+        return attempts == 1
+
+    monkeypatch.setattr(gpu.subprocess, "run", run)
+    monkeypatch.setattr(t, "scp", copy)
+    assert t.monitor()
+    assert offsets == ["+1", "+3", "+3"]
+    assert t.local_checkpoint.read_bytes() == b"good"
+    dest = tmp_path / gpu.RESULTS
+    assert t.fetch(dest) and dest.read_bytes() == b"good"
+    assert not list(tmp_path.glob("*.part"))
+
+
+def test_cloudrift_reconnects_to_fetch_and_only_releases_recorded_rental(tmp_path, monkeypatch):
+    rental = "11111111-2222-3333-4444-555555555555"
+    other = {"id": "another", "instance_name": "opb", "status": "Active"}
+    ours = {**other, "id": rental}
+
+    def answers(args, n):
+        if args[0] == "instance-type":
+            return "rtxpro6000-x NVIDIA RTX PRO 6000 1 1 200"
+        if args[1] == "rent":
+            return rental
+        if args[1] == "inspect":
+            return json.dumps({"host_address": "test", "port_mappings": [[22, 2222]]})
+        if args[1] == "list":
+            if n < 3:
+                return 1, ""
+            return json.dumps([ours, other] if n == 3 else [other])
+        assert args[1] == "terminate" and args[-1] == rental
+        return ""
+
+    cli = FakeCli(answers)
+    t = gpu.CloudRiftTarget("opb", {}, tmp_path / "log", 2, 0, 60, cli=cli, sleep=lambda s: None)
+    t.acquire()
+    assert json.loads(t.state.read_text())["id"] == rental
+    assert json.loads(t.state.read_text())["ssh"] == ["test", 2222]
+    t.reconnect_until = gpu.time.time() + 60
+    downloads = iter([False, True])
+    monkeypatch.setattr(t, "download", lambda dest: next(downloads))
+    assert t.fetch(tmp_path / gpu.RESULTS)
+    assert t.release(tries=2)
+    assert not t.state.exists()
+    assert ("instance", "terminate", "-y", rental) in cli.calls
+
+
+def test_disk_guard_before_install():
+    for free, code in [(94, 1), (95, 0)]:
+        script = f'df() {{ echo header; echo "disk 0 0 {free * 1024**2}"; }}\nfail() {{ exit 1; }}\n'
+        assert gpu.subprocess.run(["bash", "-c", script + gpu.DISK_CHECK]).returncode == code
+    assert gpu.RIFT_BOOT_SH.index("__DISK_CHECK__") < gpu.RIFT_BOOT_SH.index("$APT update")
 
 
 def test_boot_files_compile_and_carry_no_token(tmp_path, monkeypatch):
