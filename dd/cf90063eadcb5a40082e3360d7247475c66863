@@ -1,0 +1,36 @@
+docs/results/2026-12-12-opb-pilot.md
+  s_b13eaeeeb7badc::t_7ab1a75262a3e6 1-55
+src/evalkit/external/omni_parse_bench.py
+  s_b13eaeeeb7badc::t_5959214210ca8f 412-415
+serve/run_opb_gpu.py
+  s_b13eaeeeb7badc::t_52f6b3b040b104 142-143,148-151,155,158,161-164,186-188,190-192,198
+  s_b13eaeeeb7badc::t_5959214210ca8f 52,65,165,167-169,171-172,176,181-184
+  s_b13eaeeeb7badc::t_4c11ce020d39ca 1252,1255-1256,1276-1279,1284-1294,1307-1312,1316-1319,1336-1337
+  s_b13eaeeeb7badc::t_c9f9a8cf78f48e 483-496,512,550,597-603,616,625-629,714,743-772,775,781-784,810-811
+  s_b13eaeeeb7badc::t_1d70e65a91cd4e 977-986,1019-1020,1030,1041-1045,1049,1051,1073-1077,1080,1092-1093,1097-1099,1101-1116,1119-1128,1131-1134,1137-1145,1150-1155
+  s_b13eaeeeb7badc::t_b8b33569dcc901 30-35,1078-1079,1082,1331,1333-1334
+  s_b13eaeeeb7badc::t_4e4d799ff7328c 1253-1254
+tests/serve/test_run_opb_gpu.py
+  s_b13eaeeeb7badc::t_b8b33569dcc901 307-338
+  s_b13eaeeeb7badc::t_4e4d799ff7328c 11-12,228-230,233-236,269-279,296-306,339-359,367-426
+  s_b13eaeeeb7badc::t_2a8f8826ea8c06 158-161,280-295,360-366
+  s_b13eaeeeb7badc::t_70393ae7792430 427-428
+docs/results/2026-12-04-opb-plan.md
+  s_b13eaeeeb7badc::t_26cf08cb5bed91 3-5
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "ddcf90063eadcb5a40082e3360d7247475c66863",
+  "prompts": {},
+  "sessions": {
+    "s_b13eaeeeb7badc": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2691b-9c38-7842-b424-e367f110c7d6",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Rohith <rohithreddyrohi18@gmail.com>"
+    }
+  }
+}
