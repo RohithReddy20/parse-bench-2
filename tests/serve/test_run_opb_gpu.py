@@ -354,6 +354,25 @@ def test_checkpoint_survives_interrupted_repack(tmp_path, monkeypatch):
         assert json.load(tf.extractfile("run/host_summary.json")) == summary
 
 
+def test_cloudrift_start_releases_ssh_pipes_before_job_finishes(tmp_path, monkeypatch):
+    t = gpu.CloudRiftTarget("opb", {}, tmp_path / "launch.log", 2, 0, 60)
+    t.addr = ("test", 1234)
+    monkeypatch.delenv("HF_TOKEN", raising=False)
+    work = tmp_path / "opb"
+    work.mkdir()
+    (work / "rift_boot.sh").write_text("for i in {1..100}; do test -f stop && break; sleep .05; done\n")
+
+    def shell(cmd):
+        return gpu.subprocess.run(["bash", "-c", cmd], capture_output=True, cwd=tmp_path, timeout=2)
+
+    monkeypatch.setattr(t, "ssh", shell)
+    monkeypatch.setattr(t, "monitor", lambda: (work / "boot.pid").read_text().strip().isdigit())
+    try:
+        assert t.execute()
+    finally:
+        (work / "stop").touch()
+
+
 def test_cloudrift_poll_counts_real_newlines_and_recovers_from_disconnect(tmp_path, monkeypatch):
     t = gpu.CloudRiftTarget("opb", {}, tmp_path / "launch.log", 2, 0, 60, sleep=lambda s: None)
     t.addr = ("test", 1234)

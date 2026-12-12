@@ -42,6 +42,7 @@ import base64
 import json
 import os
 import re
+import shlex
 import shutil
 import signal
 import subprocess
@@ -1069,8 +1070,11 @@ class CloudRiftTarget:
         for f in self.files.values():
             if not self.scp(str(f), f"riftuser@{host}:opb/{f.name}"):
                 raise RuntimeError(f"upload of {f.name} failed")
-        env = " ".join(f"{k}={os.environ[k]}" for k in ("HF_TOKEN",) if os.environ.get(k))
-        if self.ssh(f"cd opb && nohup env {env} bash rift_boot.sh > opb.log 2>&1 < /dev/null &").returncode:
+        env = " ".join(f"{k}={shlex.quote(os.environ[k])}" for k in ("HF_TOKEN",) if os.environ.get(k))
+        # Background only nohup. With 'cd ... && nohup ... &' a subshell holds the SSH pipes open
+        # until the whole GPU job exits, so SSH times out even when startup succeeded.
+        start = f"cd opb || exit 1; nohup env {env} bash rift_boot.sh > opb.log 2>&1 < /dev/null & echo $! > boot.pid"
+        if self.ssh(start).returncode and self.ssh("test -s opb/boot.pid").returncode:
             raise RuntimeError("could not confirm remote start")
         return self.monitor()
 
