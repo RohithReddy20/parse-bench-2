@@ -1,0 +1,140 @@
+src/evalkit/full_validate.py
+  s_438f011deba19c::t_8be4d59b4b5e80 7-8,242,254,262
+configs/standin.yaml
+  s_438f011deba19c::t_30310050f8f812 1
+configs/standin_tables.yaml
+  s_438f011deba19c::t_30310050f8f812 1
+serve/executors.py
+  s_438f011deba19c::t_8226d101172690 134
+src/docparse/core/config.py
+  s_438f011deba19c::t_8d395d4a8dba30 65,100-101,109,112,121,145-146,174,189
+  s_438f011deba19c::t_7979523247a67e 133,154-156,161-162,167-169,204
+src/evalkit/report.py
+  s_438f011deba19c::t_e362a63ea44a23 1-2,31-32
+src/evalkit/pilot.py
+  s_438f011deba19c::t_3427bd34f26ad0 1
+src/docparse/models/calls.py
+  s_438f011deba19c::t_5a082adbd53fd8 20
+configs/standin_forms.yaml
+  s_438f011deba19c::t_30310050f8f812 1
+src/evalkit/external/opb_side.py
+  s_438f011deba19c::t_a335b64c0d9f17 111-112,123-126
+src/evalkit/__main__.py
+  s_438f011deba19c::t_3427bd34f26ad0 258-259
+  s_438f011deba19c::t_e362a63ea44a23 27,158,186-187,239,254-255
+  s_438f011deba19c::t_991f26c0449f2a 256-257,262-265,276-278
+serve/run_opb_gpu.py
+  s_438f011deba19c::t_39540d92ac290b 147
+  s_438f011deba19c::t_d17870858ef838 1394
+configs/standin_textfmt.yaml
+  s_438f011deba19c::t_30310050f8f812 1
+tests/test_tier2_charts.py
+  s_438f011deba19c::t_8226d101172690 1,253,402
+configs/standin_layout_kdl.yaml
+  s_438f011deba19c::t_30310050f8f812 1
+configs/standin_charts.yaml
+  s_438f011deba19c::t_30310050f8f812 1
+src/docparse/models/adapters/ocria.py
+  s_438f011deba19c::t_5a082adbd53fd8 4-5,66
+src/docparse/fixes/jury.py
+  s_438f011deba19c::t_5a082adbd53fd8 12-15,39,49
+  s_438f011deba19c::t_8dc190fcea6f26 79
+serve/modal_frontier_pilot.py
+  s_438f011deba19c::t_8226d101172690 1
+configs/standin_ground.yaml
+  s_438f011deba19c::t_30310050f8f812 1
+configs/standin_layout.yaml
+  s_438f011deba19c::t_30310050f8f812 1
+src/evalkit/external/omni_parse_bench.py
+  s_438f011deba19c::t_8226d101172690 339
+  s_438f011deba19c::t_a335b64c0d9f17 59-61,501-504,510,512,516,526
+  s_438f011deba19c::t_e626a0d51e1b38 511
+  s_6f009d0702a673::t_975be5ea9b3d55 341-343
+  s_438f011deba19c::t_8a511bfa242660 232-233,340
+src/evalkit/standin.py
+  s_438f011deba19c::t_0d917ee0c1b8c0 137-138
+  s_438f011deba19c::t_5a082adbd53fd8 1-2,136
+serve/colab_frontier_pilot.py
+  s_438f011deba19c::t_8226d101172690 8-9,535,562,579
+src/docparse/models/adapters/qwen_tier2.py
+  s_438f011deba19c::t_8226d101172690 1-2,46
+configs/own_best.yaml
+  s_438f011deba19c::t_30310050f8f812 43
+configs/mixed_v4.yaml
+  s_438f011deba19c::t_30310050f8f812 13,16-17
+tests/models/test_qwen_tier2.py
+  s_438f011deba19c::t_8226d101172690 1
+serve/run_colab_pilot.py
+  s_438f011deba19c::t_306c8498871bf7 1-3,5-6,10-11
+configs/frontier_v3.yaml
+  s_438f011deba19c::t_30310050f8f812 1,4-5
+configs/mixed_v5.yaml
+  s_438f011deba19c::t_30310050f8f812 4-5,19,22-23
+configs/open90_charts.yaml
+  s_438f011deba19c::t_30310050f8f812 7
+  s_438f011deba19c::t_a32188611819f2 8,14-15,29,32-33
+src/evalkit/pilot150.py
+  s_438f011deba19c::t_3427bd34f26ad0 1-2,68,72,152,423,432
+src/docparse/models/adapters/qwen_arbiter.py
+  s_438f011deba19c::t_5a082adbd53fd8 1-3
+configs/open90_tables.yaml
+  s_438f011deba19c::t_30310050f8f812 10-11,25,28-29
+configs/standin_best.yaml
+  s_438f011deba19c::t_30310050f8f812 1-2,41
+src/evalkit/splits.py
+  s_438f011deba19c::t_e362a63ea44a23 1,3-6,8,19-21,110
+tests/guards/test_invariance.py
+  s_438f011deba19c::t_1edc69983e53f7 4
+  s_438f011deba19c::t_67d598a96946e3 5,48,73
+configs/open90_v6.yaml
+  s_438f011deba19c::t_30310050f8f812 7-10,18-19,33,36-37
+configs/open90_v6_full.yaml
+  s_438f011deba19c::t_30310050f8f812 1-4,8-9,22-23,37,40-41
+serve/modal_vlm.py
+  s_438f011deba19c::t_8226d101172690 8
+src/docparse/fixes/arbiter.py
+  s_438f011deba19c::t_5a082adbd53fd8 1-2,8,304-305
+  s_6f009d0702a673::t_975be5ea9b3d55 9
+configs/open90_v6_jury.yaml
+  s_438f011deba19c::t_30310050f8f812 1-2,8-9,17-18,32,35-36
+src/evalkit/paired.py
+  s_438f011deba19c::t_e362a63ea44a23 1-2,20-21
+src/docparse/pipeline.py
+  s_438f011deba19c::t_7979523247a67e 304-305
+  s_438f011deba19c::t_2ee53ddcdd9245 9-12,50,279,336
+  s_438f011deba19c::t_48bc9237f0f282 337-338,362-364,493,596,874-876,1083-1084,1173,1268
+configs/standin_charts2.yaml
+  s_438f011deba19c::t_30310050f8f812 2
+  s_438f011deba19c::t_71fe21667edb5b 3
+src/evalkit/fold_eval.py
+  s_438f011deba19c::t_3427bd34f26ad0 1-2,181-182
+  s_438f011deba19c::t_5a285ae358af7a 183-186
+src/evalkit/losses.py
+  s_438f011deba19c::t_3427bd34f26ad0 185-186
+src/evalkit/pilot_experiments.py
+  s_438f011deba19c::t_3427bd34f26ad0 1-2
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "69491b928d0642613309524e9b82ba0af943058b",
+  "prompts": {},
+  "sessions": {
+    "s_438f011deba19c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c5d0c713-85be-4d5a-b273-335667fe1746",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Rohith <rohithreddyrohi18@gmail.com>"
+    },
+    "s_6f009d0702a673": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "7c478c5b-01ff-4a70-8f74-eaadcaf5d2cb",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Rohith <rohithreddyrohi18@gmail.com>"
+    }
+  }
+}
