@@ -1,21 +1,29 @@
-# open90_v6: the ParseBench-only GPU run and its dev ablations
+# open90_v6: the ParseBench-only GPU run and what each addition did on the tuning pages
+
+**What this means.** Three GPU additions were tried and all three were dropped: the scan jury (two extra models
+that vote on scanned pages), and a table arbiter and a chart arbiter (each a model that picks the better of two or
+three readings). None was a clear gain on the tuning pages by itself. The kept config, `configs/open90_v6.yaml`,
+scores 89.45 on ParseBench 2 (89.55 on the tuning pages, 89.02 on the held-back pages). The three together gave
++0.17 on the tuning pages, but that bundle could not be scored on the held-back pages because some of its calls
+were not run.
 
 Date: 2026-12-02 (run 19:42 to 23:33 IST). Branch `open90-v6`. ParseBench 2 only; RealDocBench and olmOCR-bench
-were not run (milestone gates). No check page was opened to design anything: the three additions and their
+were not run (kept for milestones). No held-back page was opened to design anything: the three additions and their
 thresholds were fixed before the run (`docs/results/2026-12-02-open90-v6-merge-and-jury.md`).
 
-**`configs/open90_v6.yaml` scores 89.45 on ParseBench 2 (all 4,317 cases; dev 89.55, check 89.02). None of the
-three GPU additions is a clear gain on dev by itself, so none is in the scored config: the scan jury is +0.05
-overall, the table arbiter +0.07 and the chart arbiter +0.05, each with a 95% interval that includes zero.**
-The three together are +0.17 on dev (interval +0.03 to +0.33). That bundle is not scored on check: the calls it
-needs for check-only table pages were not run (section 5).
+**`configs/open90_v6.yaml` scores 89.45 on ParseBench 2 (all 4,317 cases; tuning pages 89.55, held-back pages
+89.02). None of the three GPU additions is a clear gain on the tuning pages by itself, so none is in the scored
+config: the scan jury is +0.05 overall, the table arbiter +0.07 and the chart arbiter +0.05, and each one's likely
+range includes zero.** The three together are +0.17 on the tuning pages (likely range +0.03 to +0.33). That bundle
+is not scored on the held-back pages: the calls it needs for table pages that only the held-back set uses were not
+run (section 5).
 
 ## 1. Final scores
 
-`open90_v6.yaml`, every model call answered from the cache. Layout cases are scored with the Tier-2 reads off, as
-in every earlier write-up.
+`open90_v6.yaml`, every model call answered from the cache. Layout cases are scored with the reads of the second,
+larger model (Qwen3.8-27B) turned off, as in every earlier write-up.
 
-| | dev (3,412) | check (905) | all (4,317) |
+| | Tuning (3,412) | Held-back (905) | All (4,317) |
 |---|---|---|---|
 | text | 88.11 | 90.26 | 88.59 |
 | formatting | 92.80 | 92.91 | 92.83 |
@@ -31,15 +39,15 @@ How the table was assembled (`v6-final-all`, `v6-final-all-lay`, `v6-one`):
   `tier2_charts=false` and `tier2_forms=false`.
 - One form case in the whole-benchmark run asked for a call that no plan had listed. Run by itself, twice, it
   used the cached call and scored the same both times; that run supplies its score. The cause was not found.
-- Separate runs of the check fold and the dev fold agree with the whole-benchmark run on all 3,782 non-layout
-  cases.
+- Separate runs of the held-back pages and the tuning pages agree with the whole-benchmark run on all 3,782
+  non-layout cases.
 
-## 2. Dev ablations
+## 2. Each addition on the tuning pages
 
-Paired bootstrap over the 3,412 dev cases (1,000 resamples inside each subset). "Up / down" counts cases whose
-score moved. Base is `open90_v6.yaml` at 89.55.
+Each variant is compared on the same tuning pages scored before and after (bootstrap over the 3,412 tuning cases,
+1,000 resamples inside each subset). "Up / down" counts cases whose score moved. Base is `open90_v6.yaml` at 89.55.
 
-| Change against base | Dimension | Delta | 95% interval | Up / down |
+| Tested against base | Dimension | Change | Likely range | Up / down |
 |---|---|---|---|---|
 | scan jury (`open90_v6_jury.yaml`) | text | +0.50 | +0.07 to +0.96 | 22 / 6 |
 | | formatting | −0.18 | −0.42 to +0.01 | 9 / 16 |
@@ -62,19 +70,20 @@ score moved. Base is `open90_v6.yaml` at 89.55.
 | `wide_blocks_geo: false` (2,990 non-layout cases) | tables | 0.00 | 0.00 to +0.01 | 1 / 1 |
 | | **overall** | **0.00** | | |
 
-- **Layout** is unchanged by the jury and by the table arbiter (0 of 420 dev layout cases moved). The chart
+- **Layout** is unchanged by the jury and by the table arbiter (0 of 420 tuning layout cases moved). The chart
   arbiter does not run on layout cases.
-- **Jury.** The text gain is real (22 up, 6 down) and matches the stand-in estimate of the earlier write-up
-  (+0.63 text, −0.15 formatting). Formatting loses on the same pages, so the overall gain is not clear.
-- **Chart arbiter.** Six dev chart cases are left out of its row: their arbiter calls were never planned, because
+- **Jury.** The text gain is real (22 up, 6 down) and matches the earlier write-up's estimate, which used the two
+  models' published output in place of running them (+0.63 text, −0.15 formatting). Formatting loses on the same
+  pages, so the overall gain is not clear.
+- **Chart arbiter.** Six tuning chart cases are left out of its row: their arbiter calls were never planned, because
   the chart reads they follow were still running when the last plan was made.
 - **`wide_blocks_geo: false`** needed 9 extra calls (7 form rewrites, 2 chart reads) and changes two table cases
   in opposite directions. It stays `true`.
 
-**Decision.** The rule was fixed before the run: keep a component only if it clearly improves dev. No component
-does, so `open90_v6.yaml` is unchanged and is the scored config. The bundle of all three is a clear dev gain
-(+0.17); adopting it would need the 158 table-arbiter calls of check-only pages and the arbiter calls of the six
-dev chart cases, about 25 minutes of one 96 GB GPU.
+**Decision.** The rule was fixed before the run: keep a component only if it clearly improves the tuning pages.
+No component does, so `open90_v6.yaml` is unchanged and is the scored config. The bundle of all three is a clear
+gain on the tuning pages (+0.17); adopting it would need the 158 table-arbiter calls of pages only the held-back
+set uses and the arbiter calls of the six tuning chart cases, about 25 minutes of one 96 GB GPU.
 
 ## 3. Calls run
 
@@ -91,8 +100,8 @@ dev chart cases, about 25 minutes of one 96 GB GPU.
 - The combined manifest held 2,444 calls. Seven fill-in plans on the Mac, made while the Qwen3.8 server was up,
   added 82: plain retries behind cut-off answers, form rewrites behind jurors, and the 9 calls of the
   `wide_blocks_geo` test.
-- The 158 unanswered calls are table-arbiter calls of pages only check cases use. They were held back until the
-  dev result was in and then not run.
+- The 158 unanswered calls are table-arbiter calls of pages only held-back cases use. They were kept waiting
+  until the tuning-page result was in and then not run.
 - No call failed. 62 Qwen3.8 answers stopped at the token limit; the plain retries the pipeline then asks for
   were run as fill-ins.
 - Output tokens: LightOnOCR 170,520, dots.mocr 233,597, Qwen3.8 7,686,112.
@@ -126,14 +135,14 @@ were uploaded from the Mac.
   stopped after about 25 minutes with nothing run; the second one rebuilt the inputs on the VM.
 - **Ten minutes under-used at the start of Qwen3.8.** The first bundle was a 10-call shape test, which left 3 to
   10 requests in flight, and my first attempt to pool the rest killed the queue. Full load began at 20:14.
-- **A queue restart at 21:09** to put the dev-needed calls first dropped the requests then in flight (about 3
+- **A queue restart at 21:09** to put the calls the tuning pages needed first dropped the requests then in flight (about 3
   minutes of work).
 - **Twelve idle minutes at the end.** The queue was empty at 23:21 and the VM was terminated at 23:33; I was
   running a re-plan for the three-way config that did not need the GPU.
 - **Estimates were too low.** I gave 22:15 and about $5.60 from the form-rewrite rate; the arbiter calls are about
   3,800 thinking tokens each with two images and ran at 7 to 10 calls a minute.
-- **Six dev chart cases have no chart-arbiter calls**, and the bundle's check-only table calls were not run, so
-  `open90_v6_full.yaml` cannot be scored on check without another GPU session.
+- **Six tuning chart cases have no chart-arbiter calls**, and the bundle's table calls for held-back-only pages
+  were not run, so `open90_v6_full.yaml` cannot be scored on the held-back pages without another GPU session.
 - **One Colab sign-in lost its saved token.** Running the Colab CLI with a null keyring backend made it delete the
   token file of the `~/.colab-docextract` sign-in. The default sign-in, which holds the compute units, is intact.
 

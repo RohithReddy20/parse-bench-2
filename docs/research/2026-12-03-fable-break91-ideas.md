@@ -1,16 +1,17 @@
 # Breaking 91 with open weights: model audit, why the leaders win, and five ranked bets
 
 Date: 2026-12-03. Task `R2-fable-frontier-architectures`. Author: Fable (`claude-fable-5-2`). Base: `open90-v6` at
-`6146f3f`, `configs/open90_v6.yaml`, 89.45 all / 89.55 dev / 89.02 check.
+`6146f3f`, `configs/open90_v6.yaml`: 89.45 on all pages, 89.55 on the tuning pages (the pages settings are
+chosen on), 89.02 on the held-back pages (never used to choose settings).
 
-Read-only work: no code changed, no GPU used, no commit, and no check page opened. Every local number below is
-from the dev fold (`runs/fable90/v6-final-dev`).
+Read-only work: no code changed, no GPU used, no commit, and no held-back page opened. Every local number below
+is from the tuning pages, called "dev" in run names and in the tables below (`runs/fable90/v6-final-dev`).
 
 **The gap to the leaders is not spread evenly over pages. It sits in a small set of pages where our output fails
-badly, and in chart values that have to be measured.** On dev, LlamaParse Agentic Plus leads us by 4.98 points on
-the tables dimension, and 94% of that lead comes from the 15% of table pages where we score under 0.8. On pages
-where we already score 0.9 or more it is level with us or behind. So the work is to detect and re-derive failures
-and to measure charts with code, not to raise average reading quality.
+badly, and in chart values that have to be measured.** On the tuning pages, LlamaParse Agentic Plus leads us by
+4.98 points on the tables dimension, and 94% of that lead comes from the 15% of table pages where we score under
+0.8. On pages where we already score 0.9 or more it is level with us or behind. So the work is to detect and
+re-derive failures and to measure charts with code, not to raise average reading quality.
 
 **Reaching 91.0 on all cases needs the top three bets to land near the top of their ranges. My estimate is about
 90.3 to 90.5 if the bets realise half of their expected gain, and roughly a one-in-four chance of 91.0.**
@@ -27,10 +28,10 @@ and to measure charts with code, not to raise average reading quality.
 
 The scoring wrote only to my scratchpad. Nothing in the repository, the model-call cache or the ledger changed.
 
-## 2. Where the points are (dev, `open90_v6`)
+## 2. Where the points are (tuning pages, `open90_v6`)
 
-Overall points lost on dev, by dimension: forms 2.31, text 2.02, charts 1.86, tables 1.70, layout 1.28,
-formatting 1.23. Total 10.4.
+Overall points lost on the tuning pages, by dimension: forms 2.31, text 2.02, charts 1.86, tables 1.70, layout
+1.28, formatting 1.23. Total 10.4.
 
 | Finding | Numbers |
 |---|---|
@@ -52,7 +53,7 @@ approximate.
 
 ### 3.1 Tables and text: fewer failed pages, from a stronger reader
 
-Agentic Plus against `open90_v6`, dev pages, same scorer:
+Agentic Plus against `open90_v6`, tuning pages, same scorer:
 
 | Subset | Pages | Ours | Agentic Plus | Lead | Per-page best of the two |
 |---|---:|---:|---:|---:|---:|
@@ -75,9 +76,9 @@ Its lead, in page-points, by how we score the page:
 | dense_tables | +12.7 (23) | +8.8 (40) | +1.4 (30) | +1.9 (85) | −2.3 (127) |
 | text | +7.8 (31) | +4.9 (40) | +0.8 (38) | −2.9 (109) | −3.7 (178) |
 
-- **Our failed table pages.** 89 dev table pages score under 0.5; 78 of them have a text layer. Agentic Plus
-  averages 76.5 on them. Their errors: systematic column error on 64 pages, extra column on 61, row missing on 46,
-  repeated row on 41, table missing on 15.
+- **Our failed table pages.** 89 table pages in the tuning set score under 0.5; 78 of them have a text layer.
+  Agentic Plus averages 76.5 on them. Their errors: systematic column error on 64 pages, extra column on 61, row
+  missing on 46, repeated row on 41, table missing on 15.
 - **What the failures look like.** Three pages where we score 0 and Agentic Plus 1:
   - `financial_tables/alegro2`: a cell printed on three lines ("10-11% / YoY / growth") became three rows under a
     row span.
@@ -93,8 +94,8 @@ Its lead, in page-points, by how we score the page:
   (tables 95.21, text 91.50) and Agentic Plus (94.75, 90.56) match that profile. Agentic Plus over LlamaParse
   Agentic is +4.8 tables and +3.4 text.
 - **No open general model reads like that.** Qwen3.8-27B thinking scores 76.86 on tables and 81.66 on text as a
-  page reader, below our 4B readers. This is why yesterday's arbiters and the 122B re-read gained nothing: the
-  larger open model is the weaker table reader.
+  page reader, below our 4B readers. This is why yesterday's arbiters (models that pick between two readings) and
+  the 122B re-read gained nothing: the larger open model is the weaker table reader.
 
 ### 3.2 Charts: a multi-pass pipeline
 
@@ -120,7 +121,7 @@ Candidates that are not on the board. Benchmark numbers are from the model cards
 
 | Model | Size, licence | Released | Card claims | Verdict |
 |---|---|---|---|---|
-| `thinkingmachines/Inkling-2-Mini` | 26.4B MoE, 5.4B effective active; Apache-2.0; vLLM recipe; images to 4096 px | 2026-11-17 | OmniDocBench v1.6 92.8 (Qwen3.8-27B 91.5). Chartography 22.1, **72.5 with a Python tool** (Qwen3.8-27B 12.2 and 52.1). ScreenSpot Pro 76.5 / 87.7 (Qwen 57.6 / 78.9) | **Replaces Qwen3.8-27B as the Tier-2 tool-using model** (bet 1). About 53 GB in BF16: one 96 GB GPU |
+| `thinkingmachines/Inkling-2-Mini` | 26.4B MoE, 5.4B effective active; Apache-2.0; vLLM recipe; images to 4096 px | 2026-11-17 | OmniDocBench v1.6 92.8 (Qwen3.8-27B 91.5). Chartography 22.1, **72.5 with a Python tool** (Qwen3.8-27B 12.2 and 52.1). ScreenSpot Pro 76.5 / 87.7 (Qwen 57.6 / 78.9) | **Replaces Qwen3.8-27B as the second, larger tool-using model** (bet 1). About 53 GB in BF16: one 96 GB GPU |
 | `ibm-granite/granite-docling-v2-2b` | 2.2B; Apache-2.0; vLLM | 2026-11-23 | Page-text similarity (1 − NED): ParseBench 2 92.6 (dots.mocr 88.3, Chandra 83.1), RealDocBench 91.3 (others at most 81.5), olmOCR-bench 98.2. Tables as OTSL | **Test as scan reader and table re-reader** (bets 2, 3). Its metric is not `text_next`, and OCRia-1 is not in its table |
 | `ibm-granite/granite-vision-5.0-4b` | 4.0B; Apache-2.0; vLLM | 2026-11-30 | Crop tasks: `<chart2csv>`, `<tables_html>`, `<tables_otsl>`, schema-driven key-value. SFT average 86.8 against 77.1 for v4.1; GRPO adds 0.6 | **Table-crop re-reader** (bet 2). Not for chart values (section 6) |
 | `baidu/Unlimited-SVG` | 3.3B MoE, 0.5B active; MIT; vLLM | 2026-12-01 | Redraws an image as SVG; low temperature advised for charts | Optional tool inside bet 1 for raster charts. Geometric accuracy unknown |
@@ -135,8 +136,8 @@ Candidates that are not on the board. Benchmark numbers are from the model cards
 
 **Where our stack is outdated:**
 
-- **Tier-2 model.** Qwen3.8-27B (August) is behind Inkling-2-Mini on tool use and grounding by the card's numbers,
-  and Inkling runs about a fifth of the active parameters per token.
+- **The second, larger model.** Qwen3.8-27B (August) is behind Inkling-2-Mini on tool use and grounding by the
+  card's numbers, and Inkling runs about a fifth of the active parameters per token.
 - **Table re-reading.** We have no reader whose output is rectangular by construction. The two Granite models
   emit OTSL, which cannot produce uneven rows.
 - **Page readers.** Chandra-OCR-2 and OCRia-1 are still the best open readers with ParseBench 2 evidence.
@@ -188,15 +189,17 @@ by a reasoning model with code. Nothing is voted.
 
 **Evidence.**
 
-- 232 unlabelled dev pages have measurable vector marks and still lose 17.3 page-points to wrong values.
+- 232 unlabelled pages in the tuning set have measurable vector marks and still lose 17.3 page-points to wrong
+  values.
 - The Inkling-2-Mini card reports Chartography at 22.1 without tools and 72.5 with Python; Qwen3.8-27B goes from
   12.2 to 52.1. The Chartography paper (arXiv 2608.10677) names sparse axis labels and 3D geometry as the main
   failures, which are our two worst classes.
 - Visual Self-Refine (arXiv 2602.16455) reports gains from drawing the model's own point localisations back onto
   the chart.
 
-**Expected gain.** Unlabelled pages hold 10.0 chart points on dev. Recovering 30% to 45% is +3.0 to +4.5 chart
-points, +0.50 to +0.75 overall. That would put charts near 92, where Agentic Plus and Webcite are.
+**Expected gain.** Unlabelled pages hold 10.0 chart points on the tuning pages. Recovering 30% to 45% is
++3.0 to +4.5 chart points, +0.50 to +0.75 overall. That would put charts near 92, where Agentic Plus and
+Webcite are.
 
 **Cost and time.** About 720 unlabelled charts on ParseBench 2 at 8K to 10K output tokens each is 6M to 7M
 tokens: about 3 hours on Qwen3.8-27B ($6.50), likely less on Inkling-2-Mini (its throughput here is unmeasured).
@@ -206,13 +209,13 @@ acceptance rule.
 **Biggest risk.** A 27B-class model may not hold an eight-step tool loop reliably; the Inkling card itself warns
 of long reasoning loops. 3D charts have no linear axis, and series drawn in one colour cannot be bound by colour.
 
-**Gate.** 48 dev chart pages drawn at random from the 329 unlabelled pages, stratified: 16 vector line, 12
-raster, 10 3D, 10 with four or more charts. Qwen3.8-27B-FP8 on a Colab A100-40GB, about 85 charts, about 1.5
-hours, about 8 CU, $0.
+**Gate.** 48 chart pages from the tuning set, drawn at random from the 329 unlabelled pages in fixed numbers per
+kind: 16 vector line, 12 raster, 10 3D, 10 with four or more charts. Qwen3.8-27B-FP8 on a Colab A100-40GB, about
+85 charts, about 1.5 hours, about 8 CU, $0.
 
-- **Go:** mean `chart_next` on the 48 pages up by at least 4.0 points, at most 6 pages down by more than 0.02, and
-  the acceptance rule passing on at least half of the charts.
-- **Kill:** under +2.0.
+- **Keep it if:** mean `chart_next` on the 48 pages up by at least 4.0 points, at most 6 pages down by more than
+  0.02, and the acceptance rule passing on at least half of the charts.
+- **Drop it if:** under +2.0.
 - **Between:** one rerun on Inkling-2-Mini on CloudRift, about $1.30.
 
 ### Bet 2. Table failures: detect them without labels, re-read with a reader that cannot produce them
@@ -242,7 +245,7 @@ hours, about 8 CU, $0.
 - Agentic Plus's whole table lead is on our failing pages (section 3.1), and it averages 76.5 on the 89 pages
   where we score under 0.5.
 - The uneven-row check alone flags 12% of pages holding 35% of the loss. The earlier text-layer measure (cells
-  whose words lie in another column) flagged 67 dev pages losing 1.55 points.
+  whose words lie in another column) flagged 67 tuning pages losing 1.55 points.
 - Column shifts and extra columns are what free HTML generation does when one cell is misplaced. A reader that
   must fill a fixed grid cannot make that error.
 - DEC (arXiv 2608.09842) improves three frozen table parsers by 1.57 TEDS on average with decomposition, a
@@ -261,14 +264,14 @@ layer, so only the row-width and gutter checks apply.
 
 **Gate.**
 
-- **CPU, $0:** count how many of the 89 dev pages under 0.5 the validators flag. Go at 60 or more, with at most
-  10% of pages scoring 0.95 or more flagged.
-- **Colab L4, $0:** 60 pages drawn at random from the 166 uneven-row dev pages (mean about 71). Go at a mean of
-  80 or more with at most 8 pages down; kill under 75.
+- **CPU, $0:** count how many of the 89 tuning pages under 0.5 the validators flag. Keep it at 60 or more, with
+  at most 10% of pages scoring 0.95 or more flagged.
+- **Colab L4, $0:** 60 pages drawn at random from the 166 uneven-row tuning pages (mean about 71). Keep it at a
+  mean of 80 or more with at most 8 pages down; drop it under 75.
 
 ### Bet 3. Scan reader bake-off
 
-**Plan.** Run granite-docling-v2-2b, PaddleOCR-VL-1.8 and Inkling-2-Mini as page readers on the 190 dev pages
+**Plan.** Run granite-docling-v2-2b, PaddleOCR-VL-1.8 and Inkling-2-Mini as page readers on the 190 tuning pages
 without a usable text layer (86 scanned text, 22 thin-layer text, 82 scanned complex headers). Score each as the
 forced reader on those pages. A reader that wins a whole class replaces ours on that class, routed by the
 existing no-text-layer test. There is no per-page selection, which is where the jury stalled.
@@ -290,8 +293,8 @@ Inkling-2-Mini if a quantised build loads. Engineering: 2 days for the adapters.
 **Biggest risk.** The card's metric is character similarity, not `text_next`, and the worst scanned pages
 (handwriting, Indic scripts) defeat Agentic Plus too.
 
-**Gate.** The bake-off is the gate, at $0. Go for a reader that reaches 84.5 or more on the 86 scanned text pages
-(ours 81.1) or 80 or more on the 82 scanned complex-header pages (ours 74.8). Kill otherwise.
+**Gate.** The bake-off is the gate, at $0. Keep a reader that reaches 84.5 or more on the 86 scanned text pages
+(ours 81.1) or 80 or more on the 82 scanned complex-header pages (ours 74.8). Drop the bet otherwise.
 
 ### Bet 4. Forms: build the field inventory from the PDF, then have the model fill it
 
@@ -322,10 +325,10 @@ for example a blank marked only by dotted leaders.
 
 **Gate.**
 
-- **CPU, $0:** on 50 random dev form pages, detected fields against the reference's field count. Go at 85% recall
-  or more with at most 15% spurious fields.
-- **Colab A100, about 5 CU:** the fill on those 50 pages and on 60 RealDocBench documents. Go at +3.0 `forms_v2`
-  or more with RealDocBench not down; kill under +1.5.
+- **CPU, $0:** on 50 random form pages from the tuning set, detected fields against the reference's field count.
+  Keep it at 85% recall or more with at most 15% spurious fields.
+- **Colab A100, about 5 CU:** the fill on those 50 pages and on 60 RealDocBench documents. Keep it at +3.0
+  `forms_v2` or more with RealDocBench not down; drop it under +1.5.
 
 ### Bet 5. A trained table-grid critic (the one training item)
 
@@ -350,8 +353,9 @@ About 30 units in all, $0. Engineering: 4 days.
 **Biggest risk.** Public tables are cleaner than ParseBench's insurance and dense tables, so the critic may not
 transfer.
 
-**Gate.** On held-out public tables, AUROC of 0.90 or more for "this grid has a structural error". Then on 100
-dev pages where the two readers differ, the better one picked on at least 75% of decided pages. Kill under 65%.
+**Gate.** On public tables not used in training, AUROC of 0.90 or more for "this grid has a structural error".
+Then on 100 tuning pages where the two readers differ, the better one picked on at least 75% of decided pages.
+Drop it under 65%.
 
 ## 6. Fine-tuning assessment
 
@@ -372,7 +376,7 @@ small discriminative model (bet 5) is worth training.**
 2. **Day 2, about 20 CU:** the Colab gates of bets 1, 2 and 3.
 3. **Days 3 to 6:** build what passed. One CloudRift rental of about 4 hours ($8 to $10) for the chart agent and
    the forms fill together, with the queue full for the whole rental.
-4. **Milestone:** RealDocBench and olmOCR-bench before ParseBench check, as before.
+4. **Milestone:** RealDocBench and olmOCR-bench before scoring the ParseBench held-back pages, as before.
 5. **Bet 5** only if bet 2's validators leave the rectangular-but-shifted tables unsolved.
 
 GPU spend for the whole plan: $10 to $15 on CloudRift and 60 to 80 Colab units.
@@ -395,8 +399,9 @@ GPU spend for the whole plan: $10 to $15 on CloudRift and 60 to 80 Colab units.
 
 ## 9. Caveats
 
-- **Dev only.** Every headroom number is from dev. Check is lower on charts (86.04 against 88.82) and layout
-  (86.74 against 91.60), so dev gains will not transfer one for one.
+- **Tuning pages only.** Every headroom number is from the tuning pages. The held-back pages score lower on charts
+  (86.04 against 88.82) and layout (86.74 against 91.60), so gains on the tuning pages will not transfer one for
+  one.
 - **Agentic Plus on charts and forms, and Webcite page by page, were not scored.** Sections 3.2 and 3.3 rest on
   board numbers.
 - **Open readers on our failing pages were not scored.** Bet 2's re-readers and bet 3's readers have no

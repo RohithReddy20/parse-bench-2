@@ -1,9 +1,16 @@
 # Layout: reproducing OCRia-1's boxes, and the first swap experiments (M1, Tasks 15–16)
 
-Date: 2026-11-25. Everything here ran on the Mac with no cloud GPU, on OCRia-1's published readings
-(stand-ins). Layout alone re-scores in about 22 seconds, so each experiment is one run plus one score.
-Numbers are the layout dimension from the harness scorer; "dev" is the development part (420 layout pages),
-"check" the check slice (115).
+**What this means.** Rebuilding OCRia-1's layout boxes ourselves comes close to the published boxes on pages
+with a text layer; the 29 layout pages without one need the model's attention pass. Two rounds of changes
+were kept: boxes tightened around the PDF words with a small margin and item text taken from the PDF, then new
+items for PDF words that no box covers. Together they take layout from 85.95 to 88.99 on all pages, +0.51 on
+the overall score. Fixed rules for choosing between
+nested boxes did not pay and were dropped.
+
+Date: 2026-11-25. Everything here ran on the Mac with no cloud GPU, on OCRia-1's published readings, used in
+place of running the model. Layout alone re-scores in about 22 seconds, so each experiment is one run plus one
+score. Numbers are the layout dimension from the benchmark's scorer; "tuning" means the tuning pages (420 layout
+pages, used to choose settings), "held-back" the held-back pages (115, never used to choose settings).
 
 ## 1. Rebuilding the layout ourselves, without the attention pass
 
@@ -12,7 +19,7 @@ answer placed by its PDF text-layer box, and the model's attention for words tha
 heron locally on all 4,247 page images (about 0.3 s per page on Apple MPS, $0) and ran the package's own
 `page_words` and `place` with no attention maps (`configs/standin_ground.yaml`, run `m1-layout-standin-ground`).
 
-| | Dev | Check | All |
+| | Tuning | Held-back | All |
 |---|---:|---:|---:|
 | Published layout | 87.17 | 81.52 | 85.95 |
 | Rebuilt here: heron + PDF words, no attention, on the published (post-processed) markdown | 83.15 | 76.30 | 81.68 |
@@ -26,10 +33,11 @@ heron locally on all 4,247 page images (about 0.3 s per page on Apple MPS, $0) a
 
 ## 2. Swap experiments on the published layout items
 
-Each row changes the published items on pages with a text layer and nothing else. Gain and probability are
-from a paired bootstrap over source documents on the development part, against the unchanged items.
+Each row changes the published items on pages with a text layer and nothing else. Gain and the chance it
+helps come from scoring the same tuning pages before and after (a bootstrap over source documents), against
+the unchanged items.
 
-| Variant | Dev | Check | All | Dev gain | P(gain > 0) | Kept |
+| Variant | Tuning | Held-back | All | Tuning gain | Chance it helps | Kept |
 |---|---:|---:|---:|---:|---:|---|
 | Published layout items, unchanged | 87.17 | 81.52 | 85.95 | | | |
 | tighten, no pad | 85.44 | 79.90 | 84.25 | -1.73 | 0.00 | no |
@@ -39,8 +47,8 @@ from a paired bootstrap over source documents on the development part, against t
 | tighten, pad 0.20 | 87.92 | 82.50 | 86.76 | +0.75 | 1.00 | no (0.15 is better) |
 | tighten, pad 0.30 | 85.74 | 80.60 | 84.64 | -1.43 | 0.00 | no |
 | native text, words split at glyph gaps | 70.11 | 70.09 | 70.11 | -17.06 | 0.00 | no (broken words) |
-| native text, words split at spaces, no health test | 87.45 | 82.45 | 86.38 | +0.29 | 0.83 | no (P = 0.83) |
-| tighten 0.15 + native text, no health test | 88.42 | 83.59 | 87.38 | +1.25 | 1.00 | no (P = 0.86 over tighten) |
+| native text, words split at spaces, no health test | 87.45 | 82.45 | 86.38 | +0.29 | 0.83 | no (chance 0.83) |
+| tighten 0.15 + native text, no health test | 88.42 | 83.59 | 87.38 | +1.25 | 1.00 | no (chance 0.86 over tighten) |
 | tighten 0.15 + native text where 80% of tokens agree with the reading | 89.07 | 83.61 | 87.89 | +1.90 | 1.00 | **yes** |
 | same, 90% agreement | 89.07 | 83.70 | 87.91 | +1.90 | 1.00 | no (same as 80%) |
 | tighten 0.15 + split at gaps over 1.0 line heights | 88.04 | 82.56 | 86.86 | +0.87 | 1.00 | no (-0.05) |
@@ -48,7 +56,7 @@ from a paired bootstrap over source documents on the development part, against t
 
 **Kept:** `tighten` with `tighten_pad: 0.15`, and `native_text` with its health test
 (`configs/standin_layout.yaml`). Together: layout 85.95 → 87.89 on all pages (+1.94), 87.17 → 89.07 on the
-development part and 81.52 → 83.61 on the check slice. That is +0.32 on the overall score.
+tuning pages and 81.52 → 83.61 on the held-back pages. That is +0.32 on the overall score.
 
 What the experiments showed:
 
@@ -59,7 +67,7 @@ What the experiments showed:
 - **Item text from the PDF helps only with a health test.** Taking the PDF words in a box as the item's text
   fixes boxes whose model text belonged to a neighbour, but on pages with a broken text layer it replaces good
   text with bad. Requiring 80% of the item's PDF tokens to occur in OCRia-1's reading of the page makes the
-  gain +0.98 over tightening alone, at probability 1.00 on both folds.
+  gain +0.98 over tightening alone, with a 1.00 chance of a real gain on both groups of pages.
 - **OCRia-1's gap rule for words is wrong for reading text.** It joins glyphs closer than 0.35 line heights,
   which splits words in fonts with loose glyph boxes ("R egul atory"). Its grounding code needs that rule; for
   reading we split at the spaces PDFium reports (`RenderedPage.text_words`). With the gap rule, native text
@@ -83,9 +91,9 @@ Of the elements with no box at all, nearly every one has PDF words inside it, an
 that OCRia-1 did not write into its markdown at all. So the fix needs no model: PDF words that lie in no
 layout item are grouped into lines and blocks, and each block becomes a new Text item (`orphans`).
 
-Gains are against the round-one configuration (87.89 on all pages), same paired bootstrap.
+Gains are against the round-one configuration (87.89 on all pages), with the same before-and-after bootstrap.
 
-| Variant | Dev | Check | All | Dev gain | P(gain > 0) | Kept |
+| Variant | Tuning | Held-back | All | Tuning gain | Chance it helps | Kept |
 |---|---:|---:|---:|---:|---:|---|
 | Round one (tighten 0.15 + health-tested native text) | 89.06 | 83.61 | 87.89 | | | |
 | + items for uncovered PDF words, block gap 1.0 line heights | 89.80 | 85.27 | 88.83 | +0.74 | 1.00 | **yes** |
@@ -100,11 +108,11 @@ Gains are against the round-one configuration (87.89 on all pages), same paired 
 | + drop a Table that mostly is a Picture | 90.01 | 85.43 | 89.02 | +0.02 vs kept | 0.62 | no |
 
 **Kept:** `orphans` with `orphan_ink`. Layout is now **88.99 on all pages** (published 85.95, +3.04), 89.98
-on the development part and 85.35 on the check slice. That is +0.51 on the overall score, on stand-in
+on the tuning pages and 85.35 on the held-back pages. That is +0.51 on the overall score, on the published
 readings and pages with a text layer.
 
-- The check slice gains more than the development part (+1.74 against +0.92), so this is not fitted to the
-  development pages.
+- The held-back pages gain more than the tuning pages (+1.74 against +0.92), so this is not fitted to the
+  tuning pages.
 - Words OCRia-1 did not read are worth keeping: requiring support from the reading loses 0.2.
 - The nested-box rules (plan Task 16, step 3) do not pay. Which of two overlapping boxes the reference wants
   differs from page to page; no fixed rule wins.

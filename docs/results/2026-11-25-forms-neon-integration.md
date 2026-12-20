@@ -1,14 +1,24 @@
 # Forms: the second round-two line ("Neon") brought in, reviewed and measured
 
-Date: 2026-11-25. No GPU, no model calls: OCRia-1's published readings (stand-ins), `forms,fillable_forms` (600
-pages), harness scorer through `evalkit run/score/paired`. "Dev" is the development part, "check" the check slice; P
-is the paired bootstrap probability of a gain over documents on the development part.
+**What this means.** A second line of forms work ("Neon") scored 86.45 against the main line's 84.47, so its 15
+rules were merged and each was judged on whether it would also be right on a form the benchmark has never seen.
+The rules keyed to particular wording or one kind of form add almost nothing on the held-back pages, so they were
+left off, along with the general rules whose gains did not hold there. The chosen set adds four rules
+(`bare_ticks`, `table_rows`, `box_grids`, `acroform`) to the main line: forms 85.65, against 84.47 before. Of the
+3.55 points gained over plain OCRia-1, the author judges about 1.3 to be real correction and the rest reshaping of
+correct content into the form this scorer reads.
 
-Two engineers worked on forms from the same starting point (83.01 on stand-ins). The main line (rounds two and three,
-`2026-11-25-forms-fix.md`) reached 84.47 with `ids`, `codes`, `outlines`, `trailing`, `blanks`, `cells`,
-`blank_forms`. The other line ("Neon", a separate copy of the repository, one commit `bc3a5ff`) reached 86.45 with
-15 new options. This note brings Neon's code in, reviews each of its rules for whether it would be right on a form the
-benchmark has never seen, and picks the configuration.
+Date: 2026-11-25. No GPU, no model calls: OCRia-1's published readings (used in place of running the model
+ourselves), `forms,fillable_forms` (600 pages), harness scorer through `evalkit run/score/paired`. "Tuning pages"
+are the part settings were chosen on; "held-back pages" are the rest. P compares the same pages scored before and
+after on the tuning pages: it is the chance the gain is above zero when source documents are drawn again at
+random.
+
+Two engineers worked on forms from the same starting point (83.01 on the published readings). The main line (rounds
+two and three, `2026-11-25-forms-fix.md`) reached 84.47 with `ids`, `codes`, `outlines`, `trailing`, `blanks`,
+`cells`, `blank_forms`. The other line ("Neon", a separate copy of the repository, one commit `bc3a5ff`) reached 86.45
+with 15 new options. This note brings Neon's code in, reviews each of its rules for whether it would be right on a
+form the benchmark has never seen, and picks the configuration.
 
 ## 1. What was merged
 
@@ -20,7 +30,7 @@ benchmark has never seen, and picks the configuration.
 - All 15 options are off by default. In `forms.repair` Neon's steps run in its own order after the first batch of
   edits (`combs`, `boxes`, `bare_ticks`, `outlines`, `trailing`) and before `ids`/`codes` and the slot repairs;
   `acroform`/`acro_clean` run first on any page, `n_blank_forms` before `blank_forms` on pages without an overlay.
-  The other order (main line's `ids`/`codes` first) was measured on the chosen set: dev +0.10, check -0.06
+  The other order (main line's `ids`/`codes` first) was measured on the chosen set: tuning +0.10, held-back -0.06
   (`ni-general-o2` against `ni-general`), so it was not taken.
 - Both lines reproduce exactly: `ni-main` scores 84.47 with every page equal to `f3-final2`, and `ni-neon` (Neon's 15
   on, the main line's round-two/three options off) scores 86.45 with every page equal to Neon's `nn-final`.
@@ -40,7 +50,7 @@ benchmark has never seen, and picks the configuration.
 ## 2. Review of the 15 rules (from the code)
 
 (a) corrects something the page shows that the read got wrong, judged from PDF evidence; (b) reshapes correct content
-into the form this scorer reads, no PDF evidence needed; (c) keyed to particular wording or one family of forms. An
+into the form this scorer reads, no PDF evidence needed; (c) keyed to particular wording or one kind of form. An
 option that bundles several rules gets the class of its weakest part that changes output; where an (a) part is
 bundled with (b) parts it is written "a+b" and judged by the (b) test in section 3.
 
@@ -62,22 +72,22 @@ bundled with (b) parts it is written "a+b" and judged by the (b) test in section
 | `blank_hints` | c | printed hints deleted from blank slots | `read the notes` (UK HMRC), `See instructions` (US IRS), `ovvero` (Italian), `(999) 999-9999` masks, `,00` / `,—` cells -> `[___]` |
 | `n_blank_forms` | c | blank-form tables with bold box numbers or bold codes -> `code caption: [___]`; dense blank pages split, units deleted | `repair_blank_form(markdown)`: markdown only; `zł\|zł,\s*gr` (Polish forms), `Years\|Months\|Days` |
 
-Only `bare_ticks` is pure (a); `table_clean` and `acroform` carry an (a) part. Seven of the 15 are (c). The rules Neon
-added after `nn-v9-tableclean` (dev 85.10 -> 86.89, check 84.81 -> 85.04) are, apart from `acroform`, all (c) or
+Only `bare_ticks` is pure (a); `table_clean` and `acroform` carry an (a) part. Eight of the 15 are (c). The rules Neon
+added after `nn-v9-tableclean` (tuning 85.10 -> 86.89, held-back 84.81 -> 85.04) are, apart from `acroform`, all (c) or
 the markdown-only `comb_noise`.
 
 ## 3. Measurements
 
 ### 3.1 The three starting configurations
 
-| Run | Configuration | Dev | Check | All |
+| Run | Configuration | Tuning | Held-back | All |
 |---|---|---:|---:|---:|
 | `ni-main` | `standin_best.yaml` as committed (main line) | 84.36 | 84.81 | 84.47 |
 | `ni-neon` | Neon's 15 on, `ids codes outlines trailing blanks cells blank_forms` off | 86.89 | 85.04 | 86.45 |
 | `ni-both` | everything on | 87.33 | 85.51 | 86.90 |
 
-`ni-neon` against `ni-main`: dev +2.52 (P 1.00), check +0.23 (P 0.77). `ni-both` against `ni-neon`: dev +0.44
-(P 1.00), check +0.47.
+`ni-neon` against `ni-main`: tuning +2.52 (P 1.00), held-back +0.23 (P 0.77). `ni-both` against `ni-neon`: tuning
++0.44 (P 1.00), held-back +0.47.
 
 Pages where `ni-both` is below the better of `ni-main` and `ni-neon`: 19, together -0.88 page points. The largest:
 
@@ -93,17 +103,17 @@ Pages where `ni-both` is below the better of `ni-main` and `ni-neon`: 19, togeth
 
 ### 3.2 Neon's rules added to `ni-main` one at a time, in the order Neon kept them
 
-Keep rule of the brief: dev gain with P >= 0.9 against the previous kept configuration, and no check loss. Each row is
-measured against the "base" column.
+Keep rule of the brief: a gain on the tuning pages with P >= 0.9 against the previous kept configuration, and no
+loss on the held-back pages. Each row is measured against the "Base" column.
 
-| Run | Added | Class | Base | Dev | Check | All | Dev gain | P | Check gain | Kept |
+| Run | Added | Class | Base | Tuning | Held-back | All | Tuning gain | P | Held-back gain | Kept |
 |---|---|---|---|---:|---:|---:|---:|---:|---:|---|
 | `ni-i01-minitables` | `mini_tables` | b | ni-main | 84.49 | 84.82 | 84.57 | +0.12 | 1.00 | +0.01 | yes |
 | `ni-i02-tablerows` | `table_rows` | b | i01 | 84.91 | 84.96 | 84.92 | +0.42 | 0.98 | +0.15 | yes |
 | `ni-i03-bareticks` | `bare_ticks` | a | i02 | 85.18 | 85.03 | 85.14 | +0.27 | 1.00 | +0.06 | yes |
 | `ni-i04-fieldlines` | `field_lines` | c | i03 | 85.29 | 85.03 | 85.23 | +0.11 | 1.00 | +0.00 | yes |
 | `ni-i05-boxgrids` | `box_grids` | b | i04 | 85.74 | 85.31 | 85.64 | +0.45 | 0.99 | +0.28 | yes |
-| `ni-i06-tableclean` | `table_clean` | a+b | i05 | 85.94 | 85.28 | 85.79 | +0.20 | 1.00 | -0.03 | **no** (check loses: `france--26_2044_SPE`, `france--24_2086`, `cerfa_10334` -0.05 to -0.10) |
+| `ni-i06-tableclean` | `table_clean` | a+b | i05 | 85.94 | 85.28 | 85.79 | +0.20 | 1.00 | -0.03 | **no** (held-back pages lose: `france--26_2044_SPE`, `france--24_2086`, `cerfa_10334` -0.05 to -0.10) |
 | `ni-i07-acroform` | `acroform` | a+b | i05 | 85.95 | 85.44 | 85.83 | +0.21 | 1.00 | +0.12 | yes |
 | `ni-i08-fieldnotes` | `field_notes` | c | i07 | 86.04 | 85.44 | 85.90 | +0.09 | 0.98 | +0.00 | yes |
 | `ni-i09-fieldslots` | `field_slots` | c | i08 | 86.14 | 85.53 | 86.00 | +0.11 | 1.00 | +0.10 | yes |
@@ -114,19 +124,20 @@ measured against the "base" column.
 | `ni-i14-blankhints` | `blank_hints` | c | i13 | 87.06 | 85.53 | 86.70 | +0.07 | 0.97 | +0.00 | yes |
 | `ni-i15-nblankforms` | `n_blank_forms` | c | i14 | 87.11 | 85.53 | 86.74 | +0.05 | 0.87 | +0.00 | **no** (P < 0.9) |
 
-The best combination by the keep rule is `ni-i14-blankhints` (13 of the 15 on): 86.70, dev 87.06, check 85.53.
-From `ni-i09` on, five rules add +0.92 on dev and exactly nothing on the check slice; all five are (c) or
-markdown-only. That is what fitting looks like: the rules match the wording of documents in the development part
-and find nothing to match in the check slice's documents. (`field_slots`, also (c), did move the check slice, +0.10:
-the phone-block and date-hint wording happens to occur there too.)
+The best combination by the keep rule is `ni-i14-blankhints` (13 of the 15 on): 86.70, tuning 87.06, held-back
+85.53. From `ni-i09` on, five rules add +0.92 on the tuning pages and exactly nothing on the held-back pages; all
+five are (c) or markdown-only. That is what fitting looks like: the rules match the wording of documents in the
+tuning pages and find nothing to match in the held-back pages' documents. (`field_slots`, also (c), did move the
+held-back pages, +0.10: the phone-block and date-hint wording happens to occur there too.)
 
 ### 3.3 The general set
 
-`ni-general` = `ni-main` + the (a) rule (`bare_ticks`) + the (a+b) and (b) rules whose check gain in 3.2 is positive and
-at least a third of their dev gain: `table_rows` (+0.15 of +0.42), `box_grids` (+0.28 of +0.45), `acroform` (+0.12 of
-+0.21). Not in: `mini_tables` (+0.01 of +0.12), `table_clean` (check -0.03), `comb_noise` (+0.00), and every (c) rule.
+`ni-general` = `ni-main` + the (a) rule (`bare_ticks`) + the (a+b) and (b) rules whose held-back gain in 3.2 is
+positive and at least a third of their tuning gain: `table_rows` (+0.15 of +0.42), `box_grids` (+0.28 of +0.45),
+`acroform` (+0.12 of +0.21). Not in: `mini_tables` (+0.01 of +0.12), `table_clean` (held-back -0.03), `comb_noise`
+(+0.00), and every (c) rule.
 
-| Run | Configuration | Dev | Check | All | vs ni-main: dev | P | check |
+| Run | Configuration | Tuning | Held-back | All | Tuning change vs ni-main | P | Held-back change |
 |---|---|---:|---:|---:|---:|---:|---:|
 | `ni-main` | main line | 84.36 | 84.81 | 84.47 | | | |
 | `ni-aonly` | + `bare_ticks` | 84.63 | 84.87 | 84.69 | +0.27 | 1.00 | +0.06 |
@@ -135,7 +146,8 @@ at least a third of their dev gain: `table_rows` (+0.15 of +0.42), `box_grids` (
 | `ni-i14-blankhints` | best keep-rule combination (13 of Neon's 15) | 87.06 | 85.53 | 86.70 | +2.70 | 1.00 | +0.72 |
 | `ni-both` | everything | 87.33 | 85.51 | 86.90 | +2.97 | 1.00 | +0.70 |
 
-`ni-general` against `ni-both`: dev -1.62, check -0.08 (P 0.36). Against `ni-neon`: dev -1.18, check +0.39 (P 0.96).
+`ni-general` against `ni-both`: tuning -1.62, held-back -0.08 (P 0.36). Against `ni-neon`: tuning -1.18, held-back
++0.39 (P 0.96).
 `bare_ticks` alone changes 9 pages, all for the better. `ni-general` changes 60 pages against `ni-main`, 52 up; the
 losers are the three German `GewA` pages (-0.18, -0.15, -0.10: the caption-over-value rule of `table_rows` taking the
 line number for a caption), `us--13_1040-X p2` (-0.06) and four small ones.
@@ -143,14 +155,14 @@ line number for a caption), `us--13_1040-X p2` (-0.06) and four small ones.
 ## 4. Recommendation
 
 **Make `ni-general` the project's forms configuration**: the main line plus `bare_ticks`, `table_rows`, `box_grids` and
-`acroform`. Forms 85.65 (dev 85.71, check 85.43), against 84.47 for the main line alone. It is now in
+`acroform`. Forms 85.65 (tuning 85.71, held-back 85.43), against 84.47 for the main line alone. It is now in
 `configs/standin_best.yaml` and, with the same form keys, in `configs/own_best.yaml` (not run on own readings).
 
 It gives up 1.05 points on all pages against the best keep-rule combination (86.70) and 1.25 against everything on
-(86.90), but only 0.10 and 0.08 on the check slice: what is given up is almost entirely development-part gain from
+(86.90), but only 0.10 and 0.08 on the held-back pages: what is given up is almost entirely tuning-page gain from
 rules that name particular words (`See instructions`, `read the notes`, `ovvero`, `Country code / Area code / Number`,
 `Tag Monat Jahr`, `zł`, French `4BE` codes). On a form the benchmark has never seen those rules either do nothing or,
-where the wording happens to match, delete printed text the page really shows. The 10 other options stay in the code,
+where the wording happens to match, delete printed text the page really shows. The 11 other options stay in the code,
 off.
 
 Two known weaknesses of the chosen set, not fixed here (no new rules in this round): `table_rows`' caption-over-value
@@ -177,10 +189,10 @@ from its own ledger runs, all-pages column):
 My judgement: about **1.3 points (roughly 35 to 40%) of the 3.55 is real correction** of what the read got wrong
 (fallback, typed values, check states from ticks and widgets, box outlines), and about **2.2 points (60 to 65%) is
 reshaping content the read already had right into the layout this scorer reads** (`code caption: value`, blank
-markers, captions moved). Those (b) rules are not tied to particular documents (their gains hold on the check
-slice) but they would be worth nothing to a reader that does not score forms this way. Neon's (c) rules, which the
-chosen set leaves out, would add another 1.05 points on all pages, 1.35 on dev and 0.10 on the check slice: that part
-I judge to be fitting this benchmark, and it is not counted above.
+markers, captions moved). Those (b) rules are not tied to particular documents (their gains hold on the held-back
+pages) but they would be worth nothing to a reader that does not score forms this way. Neon's (c) rules, which the
+chosen set leaves out, would add another 1.05 points on all pages, 1.35 on the tuning pages and 0.10 on the held-back
+pages: that part I judge to be fitting this benchmark, and it is not counted above.
 
 ## 5. Runs
 

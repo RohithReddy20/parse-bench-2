@@ -110,7 +110,7 @@ ParseBench v1. v2 reuses its text-layer, style and chart-geometry code.
 - Anything at parse time keyed to benchmark file names, folders, case ids or answer keys. Uploads have
   arbitrary names, so the same bytes must give the same output under any name. (The harness's own `ocria_1`
   pipeline computes boxes only for `layout/` cases. Ours computes them for every page.)
-- Rules that only fit the pages they were written on. The check slice (§8.2) exists to catch these.
+- Rules that only fit the pages they were written on. The held-back pages (§8.2) exist to catch these.
 - Exploiting scorer quirks that don't make the output better for a reader. Quirks also vanish with harness
   updates.
 - A score that cannot be reproduced from saved model outputs.
@@ -255,7 +255,7 @@ As in the plan's §1.8, with the report's format rules.
   no hedges, ranges or derived totals.
 - Pictures get nothing or alt text, never prose.
 - Form fields, check boxes and blanks keep OCRia-1's spelling (`[x]`, `[ ]`, `[___]`) until an A/B on the
-  development part shows another spelling scores higher.
+  tuning pages shows another spelling scores higher.
 - Never an HTML comment. Never a second rendering of the same content.
 
 **Round-trip rule.** With every corrector off, the pipeline's markdown for a page must score the same as
@@ -291,7 +291,7 @@ applied to the corrected candidates.
 | Formatting | 91.58 | ~93 | Add or remove strikeout and underline using the PDF's thin drawn lines and markup annotations (inside the word span, at the right height, not a table or field line). Add or remove bold and italic using the PDF's fonts and flags. Its headings stay. |
 | **Overall** | **85.24** | **~88.3** | The six targets average 88.3. Reaching 89 needs charts near 85, or several dimensions above target. Above 87.13 needs about 40% of the planned gains. |
 
-Each fix is kept only if it passes §8.3 on the development part. The order of work comes from the M0 loss
+Each fix is kept only if it passes §8.3 on the tuning pages. The order of work comes from the M0 loss
 table, not from this table.
 
 ## 7. Data
@@ -326,36 +326,37 @@ table, not from this table.
   hash, per-dimension and per-subset scores, GPU seconds per page, zero-score pages and lint fallbacks.
 - **Version policy:** the harness and dataset change often (see the harness `CHANGELOG.md`). The pin is
   fixed within a milestone and moved to the newest main commit at each milestone gate, as its own change:
-  1. Re-score the last accepted run on the new pin from cache, and record the delta.
+  1. Re-score the last accepted run on the new pin from cache, and record the change.
   2. Re-score OCRia-1's published outputs and the reference rows on the same pin.
   3. Run model passes only for added or changed pages.
-  4. Assign new cases to folds by the split rule (§8.2).
+  4. Assign new cases to the tuning or held-back side by the split rule (§8.2).
   5. Re-base the targets if a scorer change moved the references.
 
   The final number (M8) is on the newest pin, next to the references re-scored on that same pin.
 
-### 8.2 Development part and check slice
+### 8.2 Tuning pages and held-back pages
 
-- **The split:** 80% of source documents are the development part (look at pages, write rules, tune
-  thresholds). 20% are a check slice: scored on every run, pages not inspected. Group by source document
-  (forms by template) and stratify by subset. A case's fold is a seeded hash of its group key, so cases
-  added in later dataset releases get a fold without moving existing ones. Assignments are recorded in
-  `evalkit/splits_data/v1.json`.
+- **The split:** 80% of source documents are the tuning pages (look at pages, write rules, tune thresholds;
+  `dev` in code). 20% are the held-back pages: scored on every run, pages not inspected (`check` in code).
+  Group by source document (forms by template) and split each subset the same way. A case's side of the split
+  is a seeded hash of its group key, so cases added in later dataset releases get a side without moving
+  existing ones. Assignments are recorded in `src/evalkit/splits_data/v1.json`.
 - **Final score:** all pages of the release in use at M8 (4,317 today).
-- **Overfitting signal:** when a milestone's check-slice gain is under half its development gain, the
-  milestone's new thresholds are reviewed and the simplest kept.
+- **Overfitting signal:** when a milestone's gain on the held-back pages is under half its gain on the tuning
+  pages, the milestone's new thresholds are reviewed and the simplest kept.
 
 ### 8.3 Keeping a change
 
-A fix is kept when, on the development part, against the same run with its flag off:
+A fix is kept when, on the tuning pages, against the same run with its flag off:
 
 - overall rises by at least 0.05, or it is a declared refactor moving overall by less than 0.02;
 - no dimension drops more than 0.3 and no subset more than 0.5, unless the trade is written down;
 - zero-score pages and lint fallbacks don't increase;
 - the contract, rename-invariance and isolation tests pass.
 
-A claimed gain also needs at least 90% probability from a paired bootstrap over documents. A fix that fails
-stays in the code behind its flag, off, with the measurement recorded in the ledger.
+A claimed gain also needs at least 90% probability from a bootstrap over documents, with the same pages
+scored before and after. A fix that fails stays in the code behind its flag, off, with the measurement
+recorded in the ledger.
 
 ### 8.4 Guard tests
 
@@ -396,7 +397,7 @@ stays in the code behind its flag, off, with the measurement recorded in the led
 
 ## 10. Work order and exit criteria
 
-All targets are on the development part. M3 to M7 are listed in the default order; the M0 loss table sets
+All targets are on the tuning pages. M3 to M7 are listed in the default order; the M0 loss table sets
 the real order. A missed target sends the loss table back to decide whether to continue or move on. Effort
 is for one engineer, and GPU spend is an estimate that is replaced by a measured plan before each run.
 
@@ -410,7 +411,7 @@ is for one engineer, and GPU spend is an estimate that is replaced by a measured
 | M5 | Charts: name matching, printed labels, vector measurement, one-table rule | Charts ≥ 81 | 8 d | 2–4 CU |
 | M6 | Text and formatting: text-layer alignment and correction; strikeout, underline, bold and italic from the PDF | Text ≥ 89; formatting ≥ 92.5 | 5 d | 2–4 CU |
 | M7 | Second reads on scans, repair tuning, layout polish | Layout ≥ 88.5; repair calls on ≤ 15% of regions | 3 d | 3–6 CU |
-| M8 | Freeze: final run on all pages; check-slice review | Each check-slice dimension within 1.0 of development; **overall > 87.13** | 3 d | $0 |
+| M8 | Freeze: final run on all pages; review of the held-back pages | Each held-back dimension within 1.0 of the tuning pages; **overall > 87.13** | 3 d | $0 |
 | M9 | Full viewer: Code and History tabs, Compare, Runs, Benchmark dashboard, presets | All screens in §9 | 5 d | < $1 |
 | M10 | Efficiency: ablate each fix, route re-reads by page content, try quantised OCRia-1 | Overall within 0.5 of M8 at ≤ 40% of its GPU seconds per page; cost-per-page table | 5 d | $5–10 |
 
@@ -430,8 +431,8 @@ Expected path if every fix lands on target: 85.2 (M0) → 85.7 (layout) → 86.6
   answer-key audit hook. Drop the submission disclosure notes.
 - **Plan §2.4 (charts):** the VLM schema read and the K=3 median path are dropped. OCRia-1's chart table is
   the schema and the raster fallback.
-- **Plan §3.1:** the pins are those in §7 and §8.1. The "holdout" becomes the check slice of §8.2. The final
-  number is on all pages.
+- **Plan §3.1:** the pins are those in §7 and §8.1. The "holdout" becomes the held-back pages of §8.2. The
+  final number is on all pages.
 - **Plan §5 (phases):** replaced by §10.
 - **Plan §6.2:** answered by §2.
 - **Plan §4.4:** the right-hand tabs are Results, Code and History as the owner asked, with the plan's views
@@ -441,7 +442,7 @@ Expected path if every fix lands on target: 85.2 (M0) → 85.7 (layout) → 86.6
 
 - All thresholds and alignment settings, and which of heron, KDL or both supplies layout boxes.
 - Per-line versus per-region layout segments, and whether text inside pictures belongs to the picture item.
-  Both are measured on the development part.
+  Both are measured on the tuning pages.
 - Blank form fields as `[___]`, bare `Caption:` or another spelling, by A/B in M3.
 - OCRia-1 render settings for second reads (resolution, crop padding).
 - Package and environment tooling (v1 uses uv and hatchling), Next.js version, styling and component
@@ -452,11 +453,11 @@ Expected path if every fix lands on target: 85.2 (M0) → 85.7 (layout) → 86.6
 
 | Risk | Effect | Mitigation |
 |---|---|---|
-| Our OCRia-1 run doesn't reproduce the published score (render size, vLLM version, post-processing) | Every later delta is measured from the wrong base | M1 copies the harness pipeline's settings exactly, pilots on 50 pages against the published outputs, and gates on 0.5 per dimension |
+| Our OCRia-1 run doesn't reproduce the published score (render size, vLLM version, post-processing) | Every later change is measured from the wrong base | M1 copies the harness pipeline's settings exactly, pilots on 50 pages against the published outputs, and gates on 0.5 per dimension |
 | The gains are smaller than estimated because OCRia-1's losses aren't the ones the PDF can fix | Overall stalls near 86.5 | The M0 loss table measures this before any fix is built; work goes where the points are |
 | A corrector damages pages OCRia-1 had right (misaligned words, wrong cell, false strike) | A fix nets zero | Each fix sits behind a flag and is kept only if it passes §8.3; the base candidate is always the fallback |
-| Charts stay near 78 because vector measurement covers few charts | Overall about 87.7; 89 out of reach | Measure decompiler coverage on the development part first; printed labels alone are the cheap first step |
+| Charts stay near 78 because vector measurement covers few charts | Overall about 87.7; 89 out of reach | Measure decompiler coverage on the tuning pages first; printed labels alone are the cheap first step |
 | Layout gain needs KDL nano v2, whose runtime is unchecked | Layout stays near 86–87 | heron tightening first (no new model); KDL checked on a pilot |
 | OCRia-1 GPU cost on stock BF16 vLLM is higher than estimated | Fewer re-reads | Pilot first; cache everything; crops only for re-reads |
 | Harness or dataset releases mid-project | Scores move without code changes | Pin within a milestone; adopt releases at gates with the references re-scored (§8.1) |
-| Rules fitted to how ParseBench 2 was built (e.g. synthetic form fills) pass the check slice | Weaker results on real PDFs | Build detectors on general signals (appended overlays, field geometry), never benchmark fingerprints; real-PDF smoke test at each gate |
+| Rules fitted to how ParseBench 2 was built (e.g. synthetic form fills) pass the held-back pages | Weaker results on real PDFs | Build detectors on general signals (appended overlays, field geometry), never benchmark fingerprints; real-PDF smoke test at each gate |

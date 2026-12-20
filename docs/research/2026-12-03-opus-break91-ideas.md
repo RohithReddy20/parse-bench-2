@@ -1,11 +1,13 @@
-# Breaking 91: where the dev points are lost and four bets that could reach them
+# Breaking 91: where the tuning-page points are lost and four bets that could reach them
 
 Date: 2026-12-03. Author: Opus (`claude-opus-5-5`), read-only research pass, task `R1-opus-failure-archaeology`.
-Base: `open90-v6` at `6146f3f`, config `configs/open90_v6.yaml`. No GPU was used and no code changed. Only **dev** pages
-were opened (every page shown below comes from `runs/fable90/v6-final-dev/gt`, which holds dev cases only).
+Base: `open90-v6` at `6146f3f`, config `configs/open90_v6.yaml`. No GPU was used and no code changed. Only **tuning**
+pages were opened: the pages settings are chosen on, called "dev" in run names and in the tables below. Every page
+shown below comes from `runs/fable90/v6-final-dev/gt`, which holds tuning cases only. The held-back pages, never
+used to choose settings, were not opened.
 
-**Bottom line.** The 10.45 lost dev points are not spread evenly. Most of the gap to the leaders is in three structural
-faults that no tweak to our current pipeline touches:
+**Bottom line.** The 10.45 points lost on the tuning pages are not spread evenly. Most of the gap to the leaders is
+in three structural faults that no tweak to our current pipeline touches:
 
 1. **Table header trees and table boundaries.** On the pages where LlamaParse Agentic Plus beats us by the most, our
    cell values are already correct. We lose because we flatten multi-level headers and merge stacked tables.
@@ -16,30 +18,32 @@ faults that no tweak to our current pipeline touches:
 
 Scanned text in non-Latin scripts and handwriting is a fourth, harder bucket.
 
-Scored on our dev pages, **Agentic Plus and open90_v6 fail on largely different pages.** Taking the better of the two
-on each page would score **93.7 on dev**, against 89.55 for us and 90.89 for Agentic Plus. The headroom is real, and
-it is complementary rather than the same hard pages everyone fails.
+Scored on our tuning pages, **Agentic Plus and open90_v6 fail on largely different pages.** Taking the better of the
+two on each page would score **93.7 on the tuning pages**, against 89.55 for us and 90.89 for Agentic Plus. The
+headroom is real, and it is complementary rather than the same hard pages everyone fails.
 
 ---
 
 ## 0. How this was measured
 
 - **Our scores** are the per-page `_evaluation_report.json` files of `v6-final-all` (non-layout cases) and
-  `v6-final-all-lay` (layout cases), filtered to the dev fold with `src/evalkit/splits_data/v1.json`. They reproduce
-  the published dev numbers exactly: text 88.11, formatting 92.80, tables 89.83, charts 88.82, layout 91.60,
-  forms 86.15, overall 89.55.
-  - `v6-final-dev/scores.json` disagrees slightly (text 87.89). Use the `v6-final-all` dev subset as the canonical
-    numbers.
+  `v6-final-all-lay` (layout cases), filtered to the tuning pages with `src/evalkit/splits_data/v1.json`. They
+  reproduce the published tuning-page numbers exactly: text 88.11, formatting 92.80, tables 89.83, charts 88.82,
+  layout 91.60, forms 86.15, overall 89.55.
+  - `v6-final-dev/scores.json` disagrees slightly (text 87.89). Use the tuning pages of `v6-final-all` as the
+    canonical numbers.
 - **Agentic Plus scores.** I downloaded `llamaindex/ParseBench-2-results/results/llamaparse_agentic_plus` and
-  re-scored only its 3,412 dev cases, with the pinned harness (`6e4479a`) against the pinned ground truth (`2e95407`).
-  - Result: **90.89 on dev.** Text 89.60, formatting 93.46, tables 94.81, charts 92.57, layout 88.88, forms 86.01.
+  re-scored only its 3,412 tuning cases, with the pinned harness (`6e4479a`) against the pinned ground truth
+  (`2e95407`).
+  - Result: **90.89 on the tuning pages.** Text 89.60, formatting 93.46, tables 94.81, charts 92.57, layout 88.88,
+    forms 86.01.
   - That is consistent with its 90.95 on the board.
 - **Not completed: scoring the other cached parsers and the open-model oracle union.** Scoring them in parallel
-  overloaded the MacBook Air and the director stopped it. Their dev outputs are re-downloadable, and each gate below
-  says which ones to score, one at a time and on targeted pages only.
+  overloaded the MacBook Air and the director stopped it. Their outputs for the tuning pages are re-downloadable, and
+  each gate below says which ones to score, one at a time and on targeted pages only.
 - **Webcite** (`run-llama/ParseBench#309`) is not in the results dataset, so its outputs could not be inspected.
 - **Conversions.** The overall score is the mean of six dimensions, so 1 dimension point = 0.167 overall, and
-  +0.30 overall = 1.8 dimension points. One dev page is worth this many dimension points:
+  +0.30 overall = 1.8 dimension points. One tuning page is worth this many dimension points:
 
 | subset | dimension points per dev page |
 |---|---:|
@@ -55,7 +59,7 @@ it is complementary rather than the same hard pages everyone fails.
 | fillable_forms | 0.158 |
 | layout | 0.238 |
 
-## 1. Dev failure anatomy (dimension points lost, out of 100 per dimension)
+## 1. Where the tuning pages lose points (dimension points lost, out of 100 per dimension)
 
 | Dimension | Lost | Where it lives |
 |---|---:|---|
@@ -68,7 +72,7 @@ it is complementary rather than the same hard pages everyone fails.
 
 ### Text (11.89)
 
-- **Scanned vs born-digital.** 86 dev pages have no text layer. They lose 4.11 (mean 0.811). The 309 born-digital
+- **Scanned vs born-digital.** 86 tuning pages have no text layer. They lose 4.11 (mean 0.811). The 309 born-digital
   pages lose 7.78 (mean 0.901).
 - **Missing content vs severity caps.** 5.14 is content never output; 6.74 is severity caps. Caps dominate: one
   critical event, such as a wrong number or identifier (134 events) or a changed name (54), costs about 10% of a page.
@@ -91,7 +95,7 @@ it is complementary rather than the same hard pages everyone fails.
     triples. So 2.58 is a lower bound on the structure bucket.
 - **Most frequent events** (complex_table_headers / tables): systematic column error 250 / 162, extra column
   175 / 97, label reworded 202 / 248, repeated row 86 / 64.
-- **Scans.** 82 of the 121 dev `complex_table_headers` pages are scans with no text layer. They hold 2.14 of that
+- **Scans.** 82 of the 121 `complex_table_headers` tuning pages are scans with no text layer. They hold 2.14 of that
   subset's 3.06 points. Every other table subset is 100% born-digital.
 
 ### Charts (11.18)
@@ -125,7 +129,7 @@ The gap is **value accuracy**. Agentic Plus has less than half our wrong values.
 - **Agentic Plus ties us** (−0.12), and on 8 of our 14 worst pages it scores exactly the same as we do.
   Forms is a shared ceiling of transcription-style parsers, not a weakness specific to us.
 
-## 2. Agentic Plus vs open90_v6, page by page (dev)
+## 2. Agentic Plus vs open90_v6, page by page (tuning pages)
 
 | Subset | AP − ours (dimension points) | AP wins (gross) | We win (gross) |
 |---|---:|---:|---:|
@@ -139,10 +143,10 @@ The gap is **value accuracy**. Agentic Plus has less than half our wrong values.
 | forms (all) | −0.14 | 2.22 | 2.35 |
 | layout | −2.71 | 2.29 | 5.00 |
 
-The oracle of the two systems (the better one on each page) is 89.55 + 24.7/6 = **93.7 dev**. The leaders are not
-better everywhere: they are right on different pages, and the per-page evidence says why.
+The oracle of the two systems (the better one on each page) is 89.55 + 24.7/6 = **93.7 on the tuning pages**. The
+leaders are not better everywhere: they are right on different pages, and the per-page evidence says why.
 
-### Forensic cases (all dev)
+### Forensic cases (all tuning pages)
 
 **`complex_table_headers/complex_header_006`: ours 0.00, Agentic Plus 1.00.**
 - Every number is identical in both outputs.
@@ -189,9 +193,9 @@ On raster charts Agentic Plus measures where we estimate.
 ## 3. Root causes
 
 1. **The table pipeline has no stage that owns structure.** Two 4B page readers emit flattened HTML. Every repair
-   after them edits that grid: `regrid`, `stacked`, `head_fill`, `merge_apart`, the 122B re-read, and the
-   Qwen3.8 A/B arbiter. When neither candidate has the header tree, choosing between them cannot help, which is why
-   the arbiter gained only +0.07.
+   after them edits that grid: `regrid`, `stacked`, `head_fill`, `merge_apart`, the 122B re-read, and the Qwen3.8 A/B
+   arbiter (a model that picks between two readings). When neither candidate has the header tree, choosing between
+   them cannot help, which is why the arbiter gained only +0.07.
 2. **Chart values come out of the VLM's mouth.** The vector measurement replaces a value only when it can bind a mark
    to a cell from geometry alone. Binding fails on exactly the pages above. Nothing measures raster charts at all.
 3. **Forms are parsed as text, then rewritten.** The `form-kv` rewrite edits a draft transcription under a 93%
@@ -203,8 +207,8 @@ On raster charts Agentic Plus measures where we estimate.
 
 ## 4. The bets, ranked
 
-Expected deltas are on overall dev ParseBench 2. Every one replaces a stage of the pipeline. None tunes the current
-stage.
+Expected changes are to the overall ParseBench 2 score on the tuning pages. Every one replaces a stage of the
+pipeline. None tunes the current stage.
 
 ### Bet 1: build tables structure-first, with a header tree generated against a fixed, verified body
 
@@ -242,7 +246,7 @@ If the checker rejects the tree, the page keeps today's table.
 - **Alternative:** an off-the-shelf open table-structure model (Table Transformer v1.1, TableFormer) as a second
   proposer.
 
-**Measured dev headroom:**
+**Measured headroom on the tuning pages:**
 
 - Agentic Plus wins 6.58 table dimension points gross. On its biggest wins the values match and only the structure
   differs.
@@ -261,26 +265,27 @@ header.
 
 **Strongest reason it could fail.**
 
-- **No text layer on most complex headers.** 82 of the 121 dev `complex_table_headers` pages are scans, so the token
-  check falls back to OCR tokens, which are noisier.
+- **No text layer on most complex headers.** 82 of the 121 `complex_table_headers` tuning pages are scans, so the
+  token check falls back to OCR tokens, which are noisier.
 - **Header conventions are ambiguous.** For example, is `UTAH` a header cell or a row-group label? A correct-looking
   tree can still disagree with the ground truth.
 - **Qwen3.8 may simply be bad at header trees.** It scores 94.20 tables on the board as a full parser only in its
   thinking-plus-layout configuration, and we have no evidence it isolates structure well.
+  - **Correction:** 94.20 is Claude Opus 5.5's tables score on the board, not Qwen3.8's ([design spec](../superpowers/specs/2026-11-24-docparse-v2-design.md) §1); Qwen3.8-27B thinking scores 76.86 on tables ([fable-break91-ideas](2026-12-03-fable-break91-ideas.md) §3.1).
 - **Splitting tables can backfire.** Wrong splits are charged as `table split` (major).
 
 **Falsification gate (about $0.50, or free Colab A100-40GB).**
 
 - **Pages.**
-  - **Targeted set:** the 40 dev table pages with the largest Agentic Plus gross win. Recompute from the §2 method;
-    the top ones are `complex_header_006`, `complex_header_187`, `complex_header_104`, `complex_header_040`,
-    `FBLB-134215544_page106`, `SERFF_TX_random_pages 1_page3`, `drill angle hierarchical table header_page5`,
-    `DS5795A-06_page15`, and so on.
-  - **Control set:** 40 random dev table pages that already score at least 0.95.
+  - **Targeted set:** the 40 table pages in the tuning set with the largest Agentic Plus gross win. Recompute from
+    the §2 method; the top ones are `complex_header_006`, `complex_header_187`, `complex_header_104`,
+    `complex_header_040`, `FBLB-134215544_page106`, `SERFF_TX_random_pages 1_page3`,
+    `drill angle hierarchical table header_page5`, `DS5795A-06_page15`, and so on.
+  - **Control set:** 40 random table pages in the tuning set that already score at least 0.95.
 - **Run** one Qwen3.8-27B-FP8 structure call per table, about 80 calls. Score the table subsets single-process.
-- **Go** if the targeted mean rises by at least +0.20 page score (about +0.5 table points projected) and the control
-  set loses at most 0.01 mean, with no more than 2 control pages down by more than 0.05.
-- **Kill** if the targeted mean rises by less than +0.10. In that case decide whether the synthetic-LoRA proposer is
+- **Keep it** if the targeted mean rises by at least +0.20 page score (about +0.5 table points projected) and the
+  control set loses at most 0.01 mean, with no more than 2 control pages down by more than 0.05.
+- **Stop** if the targeted mean rises by less than +0.10. In that case decide whether the synthetic-LoRA proposer is
   worth one Colab session; if a second gate fails, drop the bet.
 
 ### Bet 2: chart de-rendering, where the VLM names the marks and geometry measures them (set-of-marks binding)
@@ -303,7 +308,7 @@ header.
 5. **Verify by re-rendering** the extracted table with the bound geometry and computing mark-mask IoU against the
    original crop. If the IoU is low or the answer is malformed, fall back to today's three-read vote.
 
-**Measured dev headroom:**
+**Measured headroom on the tuning pages:**
 
 - Agentic Plus wins 6.38 chart points gross. Our value events are 2,877 against its 1,353.
 - The two need-estimate classes (vector and raster) cost us 7.25 points, against 4.09 for Agentic Plus.
@@ -319,7 +324,7 @@ arithmetic, which is today's failure. Raster charts get measurement for the firs
 **Strongest reason it could fail.**
 
 - **Some charts cannot be measured:**
-  - 68 dev pages are tagged 3D and hold 15.4 page-points;
+  - 68 tuning pages are tagged 3D and hold 15.4 page-points;
   - stacked areas, pies with exploded slices, dual axes, and charts whose marks are images inside a vector frame.
 - **Clustering by colour breaks** on gradients, hatch patterns and anti-aliasing.
 - **A wrong binding is worse than an estimate.** It turns `value off` into `wrong value`, so the IoU verifier must
@@ -330,24 +335,26 @@ arithmetic, which is today's failure. Raster charts get measurement for the firs
 **Falsification gate.**
 
 - **Stage 1 ($0, single-process CPU).**
-  - Take the 156 dev vector-and-estimate pages.
+  - Take the 156 vector-and-estimate tuning pages.
   - Measure how often calibration succeeds: at least two tick labels per axis with a linear fit R² > 0.999.
   - Measure how often marks form at most 12 colour clusters.
-  - **Kill** if fewer than 50% of pages qualify.
+  - **Drop it** if fewer than 50% of pages qualify.
 - **Stage 2 (under $1).**
-  - **Pages:** 30 dev pages, 20 vector and 10 raster, chosen from the largest Agentic Plus wins:
+  - **Pages:** 30 tuning pages, 20 vector and 10 raster, chosen from the largest Agentic Plus wins:
     `ac8b3538-en_p48`, `MonthlyTreasuryStatement_202509_p8`, `Goldman_Sachs_BUY_report_p6`,
     `The_State_of_UK_Competition_Report_2024_p31`, `b263dc5d-en_p185`, …
   - **Control:** 30 random pages that already score at least 0.95.
   - **Run** one Qwen3.8 binding call per chart.
-  - **Go** if the targeted mean rises by at least +0.15 and no more than 2 control pages drop by more than 0.05.
-  - **Kill** otherwise.
+  - **Keep it** if the targeted mean rises by at least +0.15 and no more than 2 control pages drop by more than
+    0.05.
+  - **Drop it** otherwise.
 
 ### Bet 3: forms as a field graph from geometry, with VLM caption binding
 
 **Hypothesis and mechanism.** Build an explicit field inventory before any text rewriting.
 
-1. **Find candidate fields from the PDF.** 378 of the 379 dev forms pages have a text layer. Candidates are:
+1. **Find candidate fields from the PDF.** 378 of the 379 forms pages in the tuning set have a text layer.
+   Candidates are:
    - drawn boxes, underline runs and comb cells;
    - check-box squares and circles (already found by `forms_ink`);
    - AcroForm widgets;
@@ -363,7 +370,7 @@ arithmetic, which is today's failure. Raster charts get measurement for the firs
 This is the representation standard key-value benchmarks (FUNSD, XFUND) and RealDocBench measure. It is not a
 ParseBench template rule.
 
-**Measured dev headroom:**
+**Measured headroom on the tuning pages:**
 
 - Forms lose 13.85 points, the largest dimension.
 - Field-inventory events alone run to about 2,650: empty field omitted 1,852, unchecked option omitted 541,
@@ -391,14 +398,14 @@ ParseBench template rule.
 
 **Falsification gate.**
 
-- **Stage 1 ($0, CPU).** For 40 dev forms pages chosen from the worst scorers, build the geometric field inventory.
-  Count recall against the ground-truth atom count; this is analysis only, the pipeline never sees ground truth.
-  **Kill** if fewer than 60% of atoms have a candidate field.
+- **Stage 1 ($0, CPU).** For 40 forms pages from the tuning set, chosen from the worst scorers, build the geometric
+  field inventory. Count recall against the ground-truth atom count; this is analysis only, the pipeline never sees
+  ground truth. **Drop it** if fewer than 60% of atoms have a candidate field.
 - **Stage 2 (under $1).** Run Qwen3.8 binding on those 40 pages plus 40 control pages that already score at least
   0.95.
-  - **Go** if the targeted forms mean rises by at least +0.10, the control set loses at most 0.01, and the binding
-    adds no `invented value` events overall.
-  - Then run RealDocBench on 100 forms. **Go only if RealDocBench does not drop.**
+  - **Keep it** if the targeted forms mean rises by at least +0.10, the control set loses at most 0.01, and the
+    binding adds no `invented value` events overall.
+  - Then run RealDocBench on 100 forms. **Keep it only if RealDocBench does not drop.**
 
 ### Bet 4: re-read hard scans block by block with script-aware readers, patching words into the base reading
 
@@ -412,7 +419,7 @@ or reader disagreement above a threshold).
 - **Patch only words into the base reading.** Its formatting markup stays untouched, which removes the −0.18
   formatting loss that killed the page-level jury.
 
-**Measured dev headroom:**
+**Measured headroom on the tuning pages:**
 
 - Scanned OCR, non-Latin script and handwriting pages lose 7.99 text points.
 - Ten zero-score pages alone are 2.5 points.
@@ -428,7 +435,8 @@ or reader disagreement above a threshold).
 
 **Strongest reason it could fail.**
 
-- **Few pages, high variance.** The bucket is 142 pages, so the paired confidence interval will be wide.
+- **Few pages, high variance.** The bucket is 142 pages, so the likely range of the change, with the same pages
+  scored before and after, will be wide.
 - **Qwen3.8 at crop level may not beat the 4B readers on Latin scans.**
 - **Indic and handwriting may stay unreadable for every open model.** Check this first with the published outputs
   already on disk (§5).
@@ -437,17 +445,17 @@ or reader disagreement above a threshold).
 
 - **Stage 1 ($0).** Read `runs/fable90/hunk_oracle_text.json` and `nvote_text.json`, which hold the earlier
   hunk-level oracle over the published open readers. If the open-reader oracle on non-Latin, handwriting and scan
-  pages recovers less than 1.5 text points, **kill**: no frozen open model reads them.
-- **Stage 2 (under $1).** Run block re-reads on 30 dev pages (all 13 handwriting, 10 non-Latin, 7 scanned) plus 30
+  pages recovers less than 1.5 text points, **drop it**: no frozen open model reads them.
+- **Stage 2 (under $1).** Run block re-reads on 30 tuning pages (all 13 handwriting, 10 non-Latin, 7 scanned) plus 30
   born-digital controls.
-  - **Go** if the targeted text mean rises by at least +0.12, formatting on those pages does not drop, and the
+  - **Keep it** if the targeted text mean rises by at least +0.12, formatting on those pages does not drop, and the
     controls are unchanged.
 
 ### Combined path to 91 and above
 
 **Low ends.** The low ends of the four bets add up to about +1.30 overall: Bet 1 +0.33, Bet 2 +0.30, Bet 3 +0.33,
-Bet 4 +0.30. That puts dev at about **90.85**. Overlap between the bets is small, because they touch disjoint
-subsets.
+Bet 4 +0.30. That puts the tuning pages at about **90.85**. Overlap between the bets is small, because they touch
+disjoint subsets.
 
 **What 91+ needs.** About the middle of the ranges on three of the four bets.
 
@@ -461,7 +469,7 @@ subsets.
 
 ## 5. Next measurements (cheap, and safe on a MacBook Air)
 
-- **Score one published parser at a time, on targeted dev pages only,** with a single process and no `xargs`. Score
+- **Score one published parser at a time, on targeted tuning pages only,** with a single process and no `xargs`. Score
   `qwen3_8_27b_thinking_parse_with_layout` on tables and charts, and `paddleocr_vl_1_6_pipeline` on text. This gives
   the open-model oracle per bucket and separates "a selection problem" from "every frozen open model fails".
 - **Fetch Webcite's outputs** from `run-llama/ParseBench#309` if the PR carries them. Run the same page-level diff on
@@ -473,7 +481,8 @@ subsets.
   0.3–0.5 chart points, so +0.05–0.08 overall. Fold it into Bet 2's binding prompt instead.
 - **Formatting (strikeout, underline, headings).** All three subsets together hold 1.24 points: under +0.21 even at
   perfect.
-- **Layout.** We already lead Agentic Plus by 2.71 on dev. `annotated` holds 6.07, spread thinly (mean 0.899).
+- **Layout.** We already lead Agentic Plus by 2.71 on the tuning pages. `annotated` holds 6.07, spread thinly (mean
+  0.899).
 - **Multi-column reading order on text pages.** 1.47 points at mean 0.928: at most about +0.1.
 - **Writing check-box matrices as key-value lines** (the `ISP-1151` pattern). This is mostly scorer representation
   and fails the zero-benchmaxxing rule unless it comes out of Bet 3's general field graph.

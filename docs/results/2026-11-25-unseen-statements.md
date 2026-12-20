@@ -1,5 +1,9 @@
 # A first check on documents outside the benchmark: 51 pages of financial statements
 
+**What this means.** On 51 pages of private financial statements never used in building, the corrections
+changed almost nothing and broke nothing, because OCRia-1 alone already reads them nearly perfectly. That shows
+the corrections are safe on easy documents, not that the benchmark gain carries over.
+
 Date: 2026-11-25. Nine private PDFs (bank, card, mortgage and pension statements; 51 pages, all digital with a
 visible text layer). None is in ParseBench and no rule was written with them in view. There is no answer key,
 so each PDF's own text layer is the reference. Only counts are recorded here; the documents and the outputs
@@ -32,5 +36,5 @@ What the corrections changed, on 28 of the 51 pages:
   statements have none of the things the corrections were built for: charts, multi-level table headers,
   pages printed sideways, looped reads, filled-in forms.
 - **So this is not evidence that the benchmark gain carries over.** It shows no harm on easy documents. Whether
-  the gain is real on other hard documents needs unseen pages with charts, complex tables and forms, and an
-  answer key: ParseBench v1 or OmniDocBench are the obvious candidates.
+  the gain is real on other hard documents needs new pages (never used in building) with charts, complex
+  tables and forms, and an answer key: ParseBench v1 or OmniDocBench are the obvious candidates.

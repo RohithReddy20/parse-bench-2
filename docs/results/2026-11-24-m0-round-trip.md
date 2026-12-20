@@ -1,19 +1,24 @@
 # M0 round trip: the pipeline with every corrector off (Task 10)
 
-Date: 2026-11-24. The round-trip rule (design §5.4): OCRia-1's reading, parsed into the IR and written back
-by our writers, must score the same as OCRia-1 alone. No GPU.
+**What this means.** Passing OCRia-1's published readings through our pipeline with every correction off gives
+the same score: 85.23 against 85.24 overall, with every dimension within 0.1. So our pipeline on its own neither
+adds nor loses points. The small leftovers come from how page size is written in the layout record and from
+pages shared by two subsets.
 
-- Readings: OCRia-1's published outputs, imported into the model-call cache as stand-ins
-  (`python -m evalkit standin`): 4,247 page calls for 4,317 cases.
+Date: 2026-11-24. The round-trip rule (design §5.4): OCRia-1's reading, parsed into our internal document
+format (the IR) and written back out by our code, must score the same as OCRia-1 alone. No GPU.
+
+- Readings: OCRia-1's published outputs, imported into the model-call cache and used in place of running the
+  model (`python -m evalkit standin`): 4,247 page calls for 4,317 cases.
 - Run: `python -m evalkit run --config configs/standin.yaml --name docparse_m0 --run-id m0-roundtrip`
-  (50 seconds for all pages on 8 cores, `ReplayClient`, answer keys forbidden while parsing), then
+  (50 seconds for all pages on 8 cores, `ReplayClient`, answer keys blocked while parsing), then
   `python -m evalkit score --run-id m0-roundtrip --name docparse_m0 --baseline published-ocria_1-baseline`.
-- Pins: harness `6e4479a`, dataset `2e954075`. Config hash `2f0f9270f917b011`,
+- Versions: benchmark code `6e4479a`, dataset `2e954075`. Config hash `2f0f9270f917b011`,
   cache snapshot `4caba64b655d`, code `a81c7fa`.
 
 ## Result
 
-| | OCRia-1 published | docparse_m0 | Delta |
+| | OCRia-1 published | docparse_m0 | Change |
 |---|---:|---:|---:|
 | overall | 85.24 | 85.23 | -0.01 |
 | text | 87.87 | 87.87 | +0.00 |
@@ -23,8 +28,8 @@ by our writers, must score the same as OCRia-1 alone. No GPU.
 | layout | 85.96 | 85.95 | -0.01 |
 | forms | 82.10 | 82.10 | +0.00 |
 
-Gate (plan Task 10): every dimension within 0.1 of the baseline, no errors, nothing pending. Passed:
-4,317 pages written, 0 errors, 0 pending.
+The test it had to pass (plan Task 10): every dimension within 0.1 of the baseline, no errors, nothing
+pending. It passed: 4,317 pages written, 0 errors, 0 pending.
 
 ## Why it is not exactly zero
 
@@ -62,11 +67,12 @@ Our own OCRia-1 run (M1) reads each page image once, so the second effect is par
 
 - The markdown writer reproduces all 4,317 published pages byte for byte
   (`tests/base/test_ocria_parse.py::test_every_published_page_round_trips`): 36,560 paragraphs, 14,582
-  headings, 6,171 tables, 2,171 lists, 10 code blocks, and 40 blocks carried as opaque (38 pages have an
-  unclosed table).
-- Lint: 17 pages with looped text. No HTML comments, no layout item without boxes.
-- Guard tests on real pages: rename invariance on 50 PDFs across all 13 subsets, isolation on 20 pages inside
-  a 200-page run, and the answer-key audit hook. All pass.
-- The harness reads every `ParseOutput` that carries layout through its `LlamaParseLayoutAdapter` (selected by
+  headings, 6,171 tables, 2,171 lists, 10 code blocks, and 40 blocks carried through unparsed (38 pages have
+  an unclosed table).
+- Output check: 17 pages with looped text. No HTML comments, no layout item without boxes.
+- Safety tests on real pages: the same output when files are renamed (50 PDFs across all 13 subsets), the same
+  output for a page alone or inside a 200-page run (20 pages), and the hook that checks no answer key is read
+  while parsing. All pass.
+- The benchmark reads every `ParseOutput` that carries layout through its `LlamaParseLayoutAdapter` (selected by
   its `matches` rule, and it needs `llama-cloud` installed). That is the adapter OCRia-1's published layout is
-  scored through, and `tests/contract/test_default_adapter.py` pins that ours is read by it too.
+  scored through, and `tests/contract/test_default_adapter.py` makes sure ours is read by it too.

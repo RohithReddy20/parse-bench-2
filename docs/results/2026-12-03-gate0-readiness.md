@@ -1,26 +1,32 @@
 # Gate 0 readiness audit (open91-gates, 2026-12-03)
 
-CPU only, one process, dev fold only, no scorer and no model run. Produced by
-`uv run python scripts/gates/gate0_audit.py`; per-page results are in
-`~/.cache/docparse-v2/runs/gates/gate0/`.
+**What this means.** Gate 0 tried three cheap, CPU-only checks on the tuning pages before any GPU time was spent.
+Only the chart check was kept: 136 of 156 vector chart pages (87.2%) had a value axis that could be calibrated,
+against a target of 55%. The table failure detector (42 of 89 failed pages caught, target 60) and the form field
+finder (64.3% of its candidate boxes matched no reference field, target 15% or less) were both dropped. On the way
+it found one held-back page that was being scored with the tuning pages.
 
-| Gate | Result | Bar | Verdict |
+CPU only, one process, tuning pages only, no scorer and no model run. Produced by
+`uv run python scripts/gates/gate0_audit.py`; per-page results are in
+`~/.cache/docparse-v2/runs/gates/gate0/`. The `scripts/gates/` files named here are on branch `open91-gates`, not on `main`.
+
+| Gate | Result | Target | Verdict |
 |---|---|---|---|
-| 0A charts: vector calibration | 136 / 156 pages (87.2%) | 55% or more | **GO** |
-| 0B tables: failure detector | 42 / 89 failed pages at 9.2% false positives (all rules: 52 / 89 at 35.0%) | 60 / 89 at 10% or less | **KILL** |
-| 0C forms: field inventory | recall 85.6%, unmatched candidates 64.3% | 85% or more, 15% or less | **KILL** |
+| 0A charts: vector calibration | 136 / 156 pages (87.2%) | 55% or more | **Kept** |
+| 0B tables: failure detector | 42 / 89 failed pages at 9.2% false positives (all rules: 52 / 89 at 35.0%) | 60 / 89 at 10% or less | **Dropped** |
+| 0C forms: field inventory | recall 85.6%, unmatched candidates 64.3% | 85% or more, 15% or less | **Dropped** |
 
 Peak memory: 100 MB.
 
-**Found on the way:** `v6-final-dev` scores one check-fold page, `text/text_simple__1colmit.test`. Its
-files matched the glob of the dev page `text_simple__1colmit` when the dev view was built
-(`fold_eval._gt_view`). Dev text is 395 pages, not 396. The gate scripts drop that id and never open it.
+**Found on the way:** `v6-final-dev` scores one held-back page, `text/text_simple__1colmit.test`. Its
+files matched the file pattern of the tuning page `text_simple__1colmit` when the tuning-page view was built
+(`fold_eval._gt_view`). Tuning-page text is 395 pages, not 396. The gate scripts drop that id and never open it.
 
 ## Gate 0A: chart vector calibration
 
-**Verdict: GO.** 136 of 156 pages (87.2%) calibrate; the bar is 55%.
+**Verdict: kept.** 136 of 156 pages (87.2%) calibrate; the target was 55%.
 
-- **Pages.** 326 dev chart pages carry the dataset tag `need_estimate`. 156 of them are
+- **Pages.** 326 tuning chart pages carry the dataset tag `need_estimate`. 156 of them are
   drawn with 60 or more painted vector paths. That threshold gives the 156
   pages (5.29 points lost) of the loss analysis.
 - **Method.** Numeric text-layer words aligned in a column or a row; RANSAC over the label boxes for
@@ -52,12 +58,12 @@ files matched the glob of the dev page `text_simple__1colmit` when the dev view 
 
 ## Gate 0B: table structural failure detector (`VC-Gate`)
 
-**Verdict: KILL as specified.** All six rules together flag 52 of the
+**Verdict: dropped as specified.** All six rules together flag 52 of the
 89 failed pages but also 323 of the 924 good ones (35.0%). The best
 rule set that stays within 10% false positives flags 42 of 89 (47.2%);
-the bar is 60.
+the target was 60.
 
-- **Pages.** All 1398 dev table pages (`tables`, `complex_table_headers`, `dense_tables`,
+- **Pages.** All 1398 tuning table pages (`tables`, `complex_table_headers`, `dense_tables`,
   `financial_tables`, `insurance_filing_tables`). 89 score under 0.50, 224 under 0.80,
   924 score 0.95 or more. 87 have no text layer.
 - **Method.** `scripts/gates/gate0_tables.py`: geometry only, no reference, no benchmark-specific
@@ -94,11 +100,11 @@ the bar is 60.
 
 ## Gate 0C: form field inventory from geometry
 
-**Verdict: KILL as specified.** Recall is 85.6% with cached Heron boxes
-(83.4% from geometry alone) against a bar of 85%; 64.3% of the
-candidates match no reference field against a bar of 15%.
+**Verdict: dropped as specified.** Recall is 85.6% with cached Heron boxes
+(83.4% from geometry alone) against a target of 85%; 64.3% of the
+candidates match no reference field against a target of 15%.
 
-- **Pages.** 50 dev `forms` pages drawn with `random.Random(42).sample` from the sorted dev ids;
+- **Pages.** 50 tuning `forms` pages drawn with `random.Random(42).sample` from the sorted tuning-page ids;
   1951 reference fields with a box (text 1274, checkbox 648, signature 29).
 - **Method.** `scripts/gates/gate0_forms.py`. Candidates: drawn rectangles, cells of ruled grids, small
   squares and circles, comb runs, underline rules, AcroForm widgets; then text-layer leader runs; then

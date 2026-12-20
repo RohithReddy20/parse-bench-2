@@ -1,37 +1,43 @@
 # Gate 1 bake-off: small table and scan readers against `open90_v6`
 
-Date: 2026-12-03. Dev fold only (261 pages, `scripts/gates/gate1_manifest.json`). Baseline: `open90_v6`
+**What this means.** Five small table and scan readers were tried as replacements for parts of `open90_v6`, and
+all five were dropped: none reached its target on any group of pages it was given. The only lead is
+`granite-vision-5.0-4b` on scanned complex headers, +2.04 points over the baseline but still under 78, the score
+below which a model is dropped. The GPU run cost 2.13 Colab compute units.
+
+Date: 2026-12-03. Tuning pages only (261 pages, `scripts/gates/gate1_manifest.json`). Baseline: `open90_v6`
 (`runs/fable90/v6-final-dev`). Scorer: `scripts/gates/gate1_score_local.py`, one worker, one model per call.
+The `scripts/gates/` files named here are on branch `open91-gates`, not on `main`.
 
 ## Result
 
-**No model passes. Every model is a KILL on every slice it was given.** None of the five replaces any part of
-`open90_v6`.
+**No model passes. Every model is dropped on every group of pages it was given.** None of the five replaces any
+part of `open90_v6`.
 
-| Model | Slice | Pages | Model | `open90_v6` | Delta | Pages up / down by more than 0.02 | Bar | Verdict |
+| Model | Pages group | Pages | Model score | `open90_v6` | Change | Pages up / down by more than 0.02 | Target | Verdict |
 |---|---|---:|---:|---:|---:|---:|---|---|
-| `granite-vision-5.0-4b` | Scanned complex headers | 82 | 76.79 | 74.75 | +2.04 | 41 / 25 | go 81, kill 78 | **KILL** |
-| `granite-vision-5.0-4b` | Uneven tables | 60 | 37.42 | 66.04 | −28.61 | 10 / 39 | go 80, kill 75 | **KILL** |
-| `granite-docling-v2-2b` | Scanned complex headers | 82 | 57.25 | 74.75 | −17.50 | 21 / 47 | go 81, kill 78 | **KILL** |
-| `granite-docling-v2-2b` | Uneven tables | 60 | 41.80 | 66.04 | −24.23 | 12 / 42 | go 80, kill 75 | **KILL** |
-| `granite-docling-v2-2b` | Scanned text | 86 | 66.45 | 81.10 | −14.65 | 6 / 70 | go 84.5 | **KILL** |
-| `FireRed-OCR` | Scanned complex headers | 82 | 62.34 | 74.75 | −12.41 | 26 / 41 | go 81, kill 78 | **KILL** |
-| `FireRed-OCR` | Scanned text | 86 | 62.27 | 81.10 | −18.84 | 4 / 63 | go 84.5 | **KILL** |
-| `altslate/indic-ocr-0.9b` | Indic and handwritten text | 52 | 36.94 | 71.84 | −34.90 | 3 / 42 | none set | **KILL** |
-| `MinerU2.5-Pro-2605` | Uneven tables | 60 | 58.39 | 66.04 | −7.65 | 22 / 30 | go 80, kill 75 | **KILL** |
-| `MinerU2.5-Pro-2605` | Scanned complex headers | 82 | 38.94 | 74.75 | −35.81 | 20 / 53 | go 81, kill 78 | **KILL** |
-| `MinerU2.5-Pro-2605` | Scanned text | 86 | 65.41 | 81.10 | −15.70 | 11 / 51 | go 84.5 | **KILL** |
+| `granite-vision-5.0-4b` | Scanned complex headers | 82 | 76.79 | 74.75 | +2.04 | 41 / 25 | keep at 81, drop under 78 | **Dropped** |
+| `granite-vision-5.0-4b` | Uneven tables | 60 | 37.42 | 66.04 | −28.61 | 10 / 39 | keep at 80, drop under 75 | **Dropped** |
+| `granite-docling-v2-2b` | Scanned complex headers | 82 | 57.25 | 74.75 | −17.50 | 21 / 47 | keep at 81, drop under 78 | **Dropped** |
+| `granite-docling-v2-2b` | Uneven tables | 60 | 41.80 | 66.04 | −24.23 | 12 / 42 | keep at 80, drop under 75 | **Dropped** |
+| `granite-docling-v2-2b` | Scanned text | 86 | 66.45 | 81.10 | −14.65 | 6 / 70 | keep at 84.5 | **Dropped** |
+| `FireRed-OCR` | Scanned complex headers | 82 | 62.34 | 74.75 | −12.41 | 26 / 41 | keep at 81, drop under 78 | **Dropped** |
+| `FireRed-OCR` | Scanned text | 86 | 62.27 | 81.10 | −18.84 | 4 / 63 | keep at 84.5 | **Dropped** |
+| `altslate/indic-ocr-0.9b` | Indic and handwritten text | 52 | 36.94 | 71.84 | −34.90 | 3 / 42 | none set | **Dropped** |
+| `MinerU2.5-Pro-2605` | Uneven tables | 60 | 58.39 | 66.04 | −7.65 | 22 / 30 | keep at 80, drop under 75 | **Dropped** |
+| `MinerU2.5-Pro-2605` | Scanned complex headers | 82 | 38.94 | 74.75 | −35.81 | 20 / 53 | keep at 81, drop under 78 | **Dropped** |
+| `MinerU2.5-Pro-2605` | Scanned text | 86 | 65.41 | 81.10 | −15.70 | 11 / 51 | keep at 84.5 | **Dropped** |
 
-The blueprint sets no bar for the Indic and handwritten slice; a 35-point loss with 42 of 52 pages down is a
-kill by any bar. On the 7 pages that are in an Indic script it scores 36.69 against our 40.00.
+The blueprint sets no target for the Indic and handwritten group; a 35-point loss with 42 of 52 pages down
+would be dropped under any target. On the 7 pages that are in an Indic script it scores 36.69 against our 40.00.
 
 ## The one lead: `granite-vision-5.0-4b` on scanned complex headers
 
-It is the only model that beats the baseline anywhere: +2.04 points, 41 pages up against 25 down. That is
-below the kill line of 78, so it does not replace our table reader. As a second reader it has room: taking
-the better of the two outputs on every page gives 88.57, which is +13.8 over the baseline, but that number
-needs a perfect per-page selector, and we have none. No other model has a comparable margin on this slice
-(`FireRed-OCR` 81.32, `granite-docling` 79.51, `MinerU` 78.64). On uneven tables the same model loses 28.6
+It is the only model that beats the baseline anywhere: +2.04 points, 41 pages up against 25 down. Its score is
+still below 78, the score under which a model is dropped, so it does not replace our table reader. As a second
+reader it has room: taking the better of the two outputs on every page gives 88.57, which is +13.8 over the
+baseline, but that number needs a perfect per-page selector, and we have none. No other model has a comparable
+margin on this group of pages (`FireRed-OCR` 81.32, `granite-docling` 79.51, `MinerU` 78.64). On uneven tables the same model loses 28.6
 points, so any use has to be limited to scanned pages with complex headers.
 
 ## Other notes
@@ -46,7 +52,7 @@ points, so any use has to be limited to scanned pages with complex headers.
 - **Not run.** `bodhan-ai/indic-ocr` is a gated repository and no token was passed. `GLM-OCR` is in the
   manifest but was not in the launch order.
 - **Scorer check.** The same scorer fed our own baseline outputs returns the baseline: 66.04 and 74.75 on the
-  two table slices exactly, 81.29 against 81.10 on scanned text (two pages move when the layout fields are
+  two table groups exactly, 81.29 against 81.10 on scanned text (two pages move when the layout fields are
   blanked).
 
 ## The GPU run

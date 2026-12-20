@@ -1,9 +1,16 @@
 # Visual arbiters for tables and charts: design, trigger coverage and cost
 
+**What this means.** This is a design, not a result. It plans two arbiters, one for tables and one for charts:
+each is a model that looks at the page and picks between two readings (for charts, up to three), asked only where
+the readings disagree. Measured offline on the tuning pages, the table trigger keeps +1.28 of the +2.12 table
+points a perfect pick would gain, and the chart trigger keeps +1.45 of +1.56 chart points; the 1,546 calls would
+cost about $3.50, for an expected +0.25 overall on the tuning pages. This note does not record how the arbiters did
+once run.
+
 Date: 2026-12-02. Branch `open90-arbiters`, cut from `open90-charts-scans-plan` (`d79a3dd`). No GPU was used.
-Every number below is a CPU replay of the model-call cache on ParseBench 2, measured on **dev** only; check pages
-were counted from the readings alone (no reference opened). RealDocBench and olmOCR-bench were not run (they are
-milestone gates).
+Every number below is a CPU replay of the model-call cache on ParseBench 2, measured on the **tuning pages** only;
+held-back pages were counted from the readings alone (no reference opened). RealDocBench and olmOCR-bench were not
+run (they are kept for milestones).
 
 New, self-contained code (nothing else is touched, so the branch merges into `open90-v6` without conflicts):
 
@@ -11,9 +18,10 @@ New, self-contained code (nothing else is touched, so the branch merges into `op
 - `src/docparse/fixes/arbiter.py`: the two triggers and the two arbiters (pure functions over a model client).
 - `tests/fixes/test_arbiter.py`: 42 tests.
 
-**Result (dev, offline).**
+**Result (tuning pages, offline).** "Possible gain" is the oracle: what a perfect pick between the readings
+would add, page by page.
 
-| | dev pages the trigger fires on | dev oracle headroom held | ParseBench 2 pages (dev + check) | first-pass calls |
+| | Tuning pages it fires on | Possible gain kept | ParseBench 2 pages (tuning + held-back) | First-pass calls |
 |---|---:|---:|---:|---:|
 | tables (`min_share` 0.25, form-step pages skipped) | 247 table pages (+127 pages of other subsets) | **+1.28 of +2.12 table points (60%)** | 476 | 952 |
 | charts (the reads disagree on structure) | 168 chart pages | **+1.45 of +1.56 chart points (93%)** | 259 chart slots | 594 |
@@ -21,8 +29,9 @@ New, self-contained code (nothing else is touched, so the branch merges into `op
 
 - **Cost:** about 4.6M output tokens, about 90 minutes on one RTX PRO 6000 at the pilot's measured 873 tokens/s,
   plus 20 minutes setup: **about $3.50** on CloudRift ($1.95/h).
-- **Expected effect** at the pilot's measured realisation (it kept 54% of the oracle on its table pages, §5):
-  about +0.7 dev table points and +0.8 dev chart points, **about +0.25 overall on dev**.
+- **Expected effect**, if the arbiters keep the share the pilot kept (54% of the possible gain on its table pages,
+  §5): about +0.7 table points and +0.8 chart points on the tuning pages, **about +0.25 overall on the tuning
+  pages**.
 - The 2026-11-27 pilot's answers are **not** in `~/.cache/docparse-v2/cache` (§1), so its accuracy could not be
   re-measured page by page.
 
@@ -33,7 +42,7 @@ transcript to `~/.cache/docparse-v2/runs/fable90/arb-design/pilot_2026-11-27_src
 temperature 0.6, seed 1. The page was rendered at 1,800 px, and the prompt held both pipelines' **whole page
 transcriptions** (`hyb-dev` and `cb-dev`, up to 26,000 characters each), with "check the places where the two
 transcriptions differ" and a JSON answer `{"better": 1|2|0, "confidence": 1-5}`. `max_tokens` was 6,000 for page
-pairs. 849 calls: 378 dev pages in both orders, plus 93 word-level calls on scanned text.
+pairs. 849 calls: 378 tuning pages in both orders, plus 93 word-level calls on scanned text.
 
 **Why 205 of 849 answers were cut off.** The model had to find the differences itself, so its thinking grew with
 the length of the page. Pair answers had a median of 2,234 output tokens, and the cut-offs sat on long table pages:
@@ -85,18 +94,18 @@ has counts in full. It fires when **at least 0.25 of the positions differ and at
 number of tables, rows or columns, and differently merged cells, are reported but fire only through that share: two
 readings that agree on nearly every cell are near-identical, however they mark up a header.
 
-**What was measured.** Fable's forced-reader replays of mixed_v5 (`tier2_forms=false`) give each dev table page's
-score with Chandra forced, with OCRia forced, and as the pipeline chooses. The oracle (better forced reader per
-page, against the pipeline's page) is **+2.12** on the dev tables dimension (1,377 pages). The trigger was computed
-on the two readings at the pipeline's own decision point, captured by replaying `open90_charts` over all 4,317
-cases (`select.prefer_alternative` and `verify.secondary_improves` record their two inputs). 1,157 of the 1,377 dev
-table pages reach a decision point; the other 220 hold 0.12 of the 2.12 and are out of reach (the pipeline never
-compares two readings there).
+**What was measured.** Fable's forced-reader replays of mixed_v5 (`tier2_forms=false`) give each tuning table
+page's score with Chandra forced, with OCRia forced, and as the pipeline chooses. The oracle (the better forced
+reader on each page, against the pipeline's page) is **+2.12** on the tuning pages' tables score (1,377 pages). The
+trigger was computed on the two readings at the pipeline's own decision point, captured by replaying
+`open90_charts` over all 4,317 cases (`select.prefer_alternative` and `verify.secondary_improves` record their two
+inputs). 1,157 of the 1,377 tuning table pages reach a decision point; the other 220 hold 0.12 of the 2.12 and are
+out of reach (the pipeline never compares two readings there).
 
-The headroom is concentrated: the 100 dev pages with the largest oracle gain hold 91% of it. The trigger cannot
-see the scores, only how much the readings disagree:
+The possible gain is concentrated: the 100 tuning pages with the largest oracle gain hold 91% of it. The trigger
+cannot see the scores, only how much the readings disagree:
 
-| `min_share` (form-step pages skipped) | dev table pages fired | dev headroom held | PB2 pages (dev + check) | calls (2 orders) |
+| `min_share` (form-step pages skipped) | Tuning table pages | Possible gain kept | ParseBench 2 pages (tuning + held-back) | Calls (2 orders) |
 |---:|---:|---:|---:|---:|
 | 0.10 | 419 | +1.53 (72%) | 724 | 1,448 |
 | 0.15 | 334 | +1.49 (70%) | 603 | 1,206 |
@@ -107,22 +116,24 @@ see the scores, only how much the readings disagree:
 | 0.50 | 168 | +0.98 (46%) | 349 | 698 |
 
 Other triggers measured on the same pages (form step off): any difference in table, row or column counts fires on
-415 dev table pages (80%) and 974 PB2 pages; merged-cell differences alone (cells otherwise equal) fire on 138 dev
-pages holding 5% of the headroom, which is why spans do not fire on their own. A differing header cell is common
-(571 dev pages) and is no sharper.
+415 tuning table pages (80%) and 974 ParseBench 2 pages; merged-cell differences alone (cells otherwise equal) fire
+on 138 tuning pages holding 5% of the possible gain, which is why spans do not fire on their own. A differing
+header cell is common (571 tuning pages) and is no sharper.
 
-**Chosen: `min_share` 0.25, at least 3 cells, and no arbitration on pages the Tier-2 form step takes.** It fires
-on 247 dev table pages and 127 dev pages of other subsets (layout 55, forms 23, text 15, strikeout 12, charts 10,
-underline 7, headings 5), and holds +1.28 of the +2.12 (60%). It catches 48 of the 100 largest-gain pages, which
-hold 58% of the headroom. By subset: `tables` +0.52 of +0.83 (64 pages), insurance +0.37 of +0.43 (95),
-financial +0.20 of +0.36 (40), complex headers +0.16 of +0.41 (19), dense +0.03 of +0.09 (29). Complex-header
-pages are under-covered because there the readings usually differ in a few header cells only.
+**Chosen: `min_share` 0.25, at least 3 cells, and no arbitration on pages that the form step of the second, larger
+model (Qwen3.8-27B) takes.** It fires on 247 tuning table pages and 127 tuning pages of other subsets (layout 55,
+forms 23, text 15, strikeout 12, charts 10, underline 7, headings 5), and holds +1.28 of the +2.12 (60%). It
+catches 48 of the 100 largest-gain pages, which hold 58% of the possible gain. By subset: `tables` +0.52 of +0.83
+(64 pages), insurance +0.37 of +0.43 (95), financial +0.20 of +0.36 (40), complex headers +0.16 of +0.41 (19),
+dense +0.03 of +0.09 (29). Complex-header pages are under-covered because there the readings usually differ in a
+few header cells only.
 
 - **Why skip form-step pages.** The form rewrite already reads those pages from the image and replaces the page
   with its own transcription. In the replay with the form step on (`capture_forms.json`), 397 of the 2,112
-  table-bearing cases are form-step pages; skipping them removes about 330 arbitrated pages for 0.04 of headroom.
+  table-bearing cases are form-step pages; skipping them removes about 330 arbitrated pages for 0.04 of possible gain.
 - **Why 0.25.** It keeps ParseBench 2 inside the 250 to 500 page budget (476 pages). 600 calls (300 pages) would
-  need a share of 0.5 or more and give up 14 more points of the headroom; 0.15 holds 70% for 127 more pages.
+  need a share of 0.5 or more and give up 14 more percentage points of the possible gain; 0.15 holds 70% for 127
+  more pages.
 
 ## 4. The chart trigger
 
@@ -131,34 +142,34 @@ three groups. These are exactly the slots where today's vote cannot align the re
 unvoted.
 
 **What was measured** (`eval_charts.py`, the scorer's `chart_next` on the reads alone, as in the 2026-12-02 charts
-write-up; dev 463 chart pages with Tier-2 reads):
+write-up; 463 tuning chart pages with chart reads from the larger model):
 
-| | pages | slots | calls (one per order) | dev chart points |
+| | Pages | Slots | Calls (one per order) | Chart points (tuning) |
 |---|---:|---:|---:|---:|
 | best of the three reads, on the pages the trigger fires on | | | | +1.56 |
-| the arbiter's candidates, best per slot (its oracle) | 168 dev | 197 | 451 | **+1.45 (93%)** |
-| charts subset, check (counted from the reads only) | 28 | 31 | 68 | |
-| other PB2 subsets with Tier-2 charts, dev + check | | 31 | 75 | |
+| the arbiter's candidates, best per slot (its oracle) | 168 tuning | 197 | 451 | **+1.45 (93%)** |
+| charts subset, held-back pages (counted from the reads only) | 28 | 31 | 68 | |
+| other ParseBench 2 subsets with the larger model's chart reads, tuning + held-back | | 31 | 75 | |
 
-The arbiter's candidates hold 93% of the structure-disagreement headroom (the missing 7% is a second read inside a
-group that would have scored better than the group's first read). Best-of-3 over all 463 pages is +2.25, but the
-extra +0.69 sits on pages where the three reads agree in structure and differ only in value noise; no arbiter that
-looks at the chart can be expected to pick the lucky noise.
+The arbiter's candidates hold 93% of the possible gain on pages where the reads disagree on structure (the missing
+7% is a second read inside a group that would have scored better than the group's first read). Best-of-3 over all
+463 pages is +2.25, but the extra +0.69 sits on pages where the three reads agree in structure and differ only in
+value noise; no arbiter that looks at the chart can be expected to pick the lucky noise.
 
 `value_spread` (all reads share one structure, but more than a quarter of the numeric cells spread over 2% of the
-value range; the candidates are then the raw reads) adds 19 dev and 1 check slots and 58 calls for +0.03 chart
-points. It stays off.
+value range; the candidates are then the raw reads) adds 19 tuning and 1 held-back slots and 58 calls for +0.03
+chart points. It stays off.
 
 ## 5. Calls and cost (ParseBench 2 only)
 
-| | pages / slots | first-pass calls |
+| | Pages / slots | First-pass calls |
 |---|---:|---:|
-| tables: dev | 374 cases (247 table pages, 127 others) | 748 |
-| tables: check | 104 cases (counted from the readings) | 208 |
-| tables: unique PB2 pages | 476 | 952 |
-| charts: dev chart subset | 197 slots on 168 pages | 451 |
-| charts: check chart subset | 31 slots on 28 pages | 68 |
-| charts: other subsets (dev 23, check 8 slots) | 31 slots | 75 |
+| tables: tuning pages | 374 cases (247 table pages, 127 others) | 748 |
+| tables: held-back pages | 104 cases (counted from the readings) | 208 |
+| tables: unique ParseBench 2 pages | 476 | 952 |
+| charts: tuning chart subset | 197 slots on 168 pages | 451 |
+| charts: held-back chart subset | 31 slots on 28 pages | 68 |
+| charts: other subsets (tuning 23, held-back 8 slots) | 31 slots | 75 |
 | **total** | | **1,546** |
 
 A chart slot with three distinct structures is asked in three rotations (82 of 276 triggered slots, counted before
@@ -175,10 +186,10 @@ Plain retries come on top, one per answer without an answer line, each at most 1
   minutes for about $4.20). Under the usual watchdog the rental ends when finished, failed, 15 minutes idle, or at
   twice the estimate ($7).
 
-**Expected effect.** The pilot's per-class results (`fable-v4.md` §6) give the share of the oracle it realised on
-its table pages: summed over its page classes, its choice moved the score 375 page-points against an oracle of 693,
-that is 54%. Applied here: tables +1.28 x 0.54 = +0.69 dev table points, charts +1.45 x 0.54 = +0.78 dev chart
-points, together +0.25 overall on dev.
+**Expected effect.** The pilot's per-class results (`fable-v4.md` §6) give the share of the possible gain it
+actually got on its table pages: summed over its page classes, its choice moved the score 375 page-points against
+an oracle of 693, that is 54%. Applied here: tables +1.28 x 0.54 = +0.69 tuning table points, charts +1.45 x 0.54 =
++0.78 tuning chart points, together +0.25 overall on the tuning pages.
 
 ## 6. Wiring for `open90-v6` (Fable)
 
@@ -215,7 +226,7 @@ exactly when the two readings were compared (verify or select), which is where t
                     ch_ok, selected_alt = arb.choice == 0, arb.choice == 1
 ```
 
-**Charts**, in the Tier-2 chart loop: number the slots, and send a slot with peers through the arbiter instead of
+**Charts**, in the larger model's chart loop: number the slots, and send a slot with peers through the arbiter instead of
 `fuse_reads` (unchanged when the option is off):
 
 ```python
@@ -244,7 +255,7 @@ exactly when the two readings were compared (verify or select), which is where t
 ```
 
 Both snippets were applied to a scratch copy of `pipeline.py` (then reverted; this branch does not change it) and
-planned on 8 dev pages with `fold_eval plan`: the 3 triggered table pages asked for 6 `qwen/arbiter-table-v1`
+planned on 8 tuning pages with `fold_eval plan`: the 3 triggered table pages asked for 6 `qwen/arbiter-table-v1`
 calls, the 2 triggered chart pages for 17 `qwen/arbiter-chart-v1` calls, and the 3 pages without a disagreement
 were written as before.
 
@@ -252,9 +263,9 @@ were written as before.
 sampling). Planning (`fold_eval plan`) writes both orders of every triggered page in one pass; a second plan after
 the answers are in picks up the few plain retries.
 
-**Order of work.** Plan with the arbiter on, run the calls (one Qwen3.8 server), replay dev, compare against the same
-config without the arbiter by source document, and keep each arbiter only if dev gains; then check, then the
-outside benchmarks at the milestone gate.
+**Order of work.** Plan with the arbiter on, run the calls (one Qwen3.8 server), replay the tuning pages, compare
+against the same config without the arbiter by source document, and keep each arbiter only if the tuning pages
+gain; then the held-back pages, then the outside benchmarks at the next milestone.
 
 ## 7. Reproduce
 

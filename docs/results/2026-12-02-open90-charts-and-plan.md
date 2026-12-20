@@ -1,15 +1,22 @@
 # open90: yearly line tables filled from the PDF's polylines, the chart loss map, and the next open-weight GPU wave
 
+**What this means.** One chart fix was kept: on born-digital yearly line charts, years the chart read left out are
+filled in from the line the PDF itself draws. It adds 0.32 to chart pages and 0.05 overall across all cases, with no
+change on the held-back pages or the outside benchmarks. The note also prices the next GPU work, about $10 in two
+waves, which was not run here, and finds that both page readers have licences that are not open source; it concludes
+that 90 on all cases is out of reach this way.
+
 Date: 2026-12-02. Branch `open90-charts-scans-plan`, based on main `6a21f19` (the post-audit code). Config:
 `configs/open90_charts.yaml`, which is `configs/mixed_v5.yaml` with `chart_options.densify: true` and
 `chart_options.wide_ticks: true`. No GPU was used. Every score is a CPU replay of the model-call cache, and only
-dev pages were opened while looking for losses.
+tuning pages were opened while looking for losses. (Tuning pages are the ParseBench 2 cases settings are chosen on;
+held-back pages are split off by source document and never used to choose settings.)
 
 **One general change is kept. When a born-digital line chart is drawn one vertex per year but labelled every few
 years, and the chart read lists only some of the years, the missing years are filled in from the PDF's own
-polyline.** Chart pages: dev +0.39, check +0.00, all 568 +0.32. Overall: dev +0.07, check +0.00, all cases +0.05.
-No RealDocBench or olmOCR-bench document changes. Nothing else found on the chart side without a GPU is worth
-shipping.
+polyline.** Chart pages: tuning +0.39, held-back +0.00, all 568 +0.32. Overall: tuning +0.07, held-back +0.00, all
+cases +0.05. No RealDocBench or olmOCR-bench document changes. Nothing else found on the chart side without a GPU is
+worth shipping.
 
 The next GPU work is costed in section 6 and was not run:
 
@@ -17,7 +24,7 @@ The next GPU work is costed in section 6 and was not run:
   score of current main.
 - **Wave 2, about $5:** an Apache-only scan jury and chart picks where the three reads disagree. It is worth
   about +0.2 to +0.3 overall.
-- **90 on all cases is out of reach this way.**
+- **An overall score of 90 on all cases is out of reach this way.**
 - **Licences:** both page readers, Chandra-OCR-2 and OCRia-1, are under modified OpenRAIL-M licences, so the
   pipeline is open weights but not open source (section 5).
 
@@ -25,10 +32,10 @@ The next GPU work is costed in section 6 and was not run:
 
 | | post-audit (`6a21f19`) | open90_charts | change | pages changed (up / down) |
 |---|---:|---:|---:|---:|
-| PB2 charts, dev (467) | 88.12 | 88.51 | +0.39 | 5 / 0 |
-| PB2 charts, check (101) | 86.04 | 86.04 | +0.00 | 0 / 0 |
+| PB2 charts, tuning (467) | 88.12 | 88.51 | +0.39 | 5 / 0 |
+| PB2 charts, held-back (101) | 86.04 | 86.04 | +0.00 | 0 / 0 |
 | PB2 charts, all (568) | 87.75 | 88.07 | +0.32 | 5 / 0 |
-| PB2 overall, dev / check / all | | | +0.07 / +0.00 / +0.05 | |
+| PB2 overall, tuning / held-back / all | | | +0.07 / +0.00 / +0.05 | |
 | RealDocBench (581 documents) | | | +0.00 | 0 documents |
 | olmOCR-bench (1,403 pages) | | | +0.00 | 0 pages |
 
@@ -43,16 +50,16 @@ The next GPU work is costed in section 6 and was not run:
   prompt to `qwen/form-kv-v3`, so every form rewrite misses the cache until it is run.
 
 **The post-audit chart baseline.** The audit (`6a21f19`) moves charts from 88.30 to 87.75 on all 568 pages
-(dev 88.79 -> 88.12, check unchanged).
+(tuning 88.79 -> 88.12, held-back unchanged).
 
-- 9 of the 11 dev pages that move lose because `tier2_chart_options.table_figures` was removed (one page gains).
-  That accounts for -0.37 on dev.
-- The other 2 dev pages (`Whatnextfortheglobalcarindustry_p36`, `World_Inequality_Report_2026_p78`) now ask for a
+- 9 of the 11 tuning pages that move lose because `tier2_chart_options.table_figures` was removed (one page gains).
+  That accounts for -0.37 on the tuning pages.
+- The other 2 tuning pages (`Whatnextfortheglobalcarindustry_p36`, `World_Inequality_Report_2026_p78`) now ask for a
   chart read that is not in the cache, so they score 0 (-0.30). Their 2 calls are in wave (a).
 
-## 2. Where dev chart points are lost
+## 2. Where tuning-page chart points are lost
 
-Post-audit, 467 dev pages, mean 88.12: 55.5 page-points are lost. The events are the scorer's own. Each page's
+Post-audit, 467 tuning pages, mean 88.12: 55.5 page-points are lost. The events are the scorer's own. Each page's
 loss is split evenly among the event kinds on that page.
 
 | event (chart_next) | events | page-points lost |
@@ -81,8 +88,9 @@ loss is split evenly among the event kinds on that page.
 ## 3. The change: yearly line tables filled from the PDF's polylines (`fixes/charts_dense.py`)
 
 **The failure.** A line chart of yearly data is drawn as one polyline with a vertex per year, but its axis is
-often labelled only every fifth or tenth year. The Tier-2 read writes the table at the labelled years, or at a
-few more, and drops the rest. The scorer charges each reference year the table lacks as a missing category.
+often labelled only every fifth or tenth year. The read by the second, larger model (Qwen3.8-27B) writes the table
+at the labelled years, or at a few more, and drops the rest. The scorer charges each reference year the table lacks
+as a missing category.
 
 **The evidence.** On a born-digital page the polyline is a path object, and the year axis and the value axis
 are printed as numeric labels. Every year's value is therefore in the PDF, measured exactly as the existing
@@ -109,10 +117,10 @@ vector step measures marks (`charts.zones`, `charts._vertices`, `snap_axis`).
 **Wide tick labels (`wide_ticks`).** Densify's axis finder also reads tick labels such as `.2`, `-.4`, `$100B`,
 `50k` and `1.5 tn`. It reads the number as printed, so an axis of `$100B ... $600B` is in billions, as its
 table writes it. This is off by default and used only by densify: changing the chart hint would change the
-Tier-2 prompts and every cached chart call. It accounts for 2 of the 5 dev pages, a report whose value axes
-are `$100B ... $600B` and `$500B ... $2,500B`.
+larger model's prompts and every cached chart call. It accounts for 2 of the 5 tuning pages, a report whose value
+axes are `$100B ... $600B` and `$500B ... $2,500B`.
 
-**Robustness.** `dense_tol` from 0.08 to 0.25 changes the same 5 dev pages. No check, RealDocBench or
+**Robustness.** `dense_tol` from 0.08 to 0.25 changes the same 5 tuning pages. No held-back, RealDocBench or
 olmOCR-bench document has a table that qualifies. Tests in `tests/fixes/test_charts_dense.py` cover the
 following on a generated PDF:
 
@@ -122,12 +130,12 @@ following on a generated PDF:
 - a monthly line, which is not yearly
 - the page candidate (`fix.charts.dense`, provenance `pdf_drawing`)
 
-## 4. Measured and not adopted (dev only)
+## 4. Measured and not adopted (tuning pages only)
 
-The three Tier-2 chart reads of every dev page were dumped once. Each scheme below was scored with the scorer on
-the 463 dev pages that have Tier-2 reads. Current cell-median voting scores 88.48 on this proxy.
+The larger model's three chart reads of every tuning page were dumped once. Each scheme below was scored with the
+scorer on the 463 tuning pages that have those reads. Current cell-median voting scores 88.48 on this proxy.
 
-| idea | proxy (dev, 463 pages) | pages up / down | why not |
+| idea | proxy score (tuning, 463 pages) | pages up / down | why not |
 |---|---:|---:|---|
 | keep the first read only | 88.36 | 14 / 25 | worse |
 | majority structure as the base, values voted on it | 88.42 | 13 / 8 | worse |
@@ -135,7 +143,7 @@ the 463 dev pages that have Tier-2 reads. Current cell-median voting scores 88.4
 | snap voted values to the vector measurement | 88.23 | 13 / 19 | worse; confirms the 2026-11-27 finding |
 | vector arbitration: where the reads disagree, take the read value nearest the vector measurement | 88.51 | 8 / 0 | +0.03, each page by 0.05 or less: not worth the code |
 
-- **Where the reads disagree, the vote is weakest.** The three reads differ in table structure on 166 dev pages
+- **Where the reads disagree, the vote is weakest.** The three reads differ in table structure on 166 tuning pages
   (mean 82.8, 28.6 page-points lost). Taking the best of the three per page would gain 7.0 page-points; the
   vote cannot, because the structures do not align. Values-only disagreement (13 pages) adds 0.15. This is
   wave (c).
@@ -152,25 +160,25 @@ the licence file itself.
 |---|---|---|---|
 | `datalab-to/chandra-ocr-2` | page reader (primary) | AI Pubs Open RAIL-M, modified. Not usable by an entity with over $2M revenue or $2M funding, except personal or research use; not usable by anyone offering a product that competes with Datalab | **No** |
 | `llamaindex/OCRia-1` | page reader; attention pass for layout | "OCRia-1 Model and Code License", Open RAIL-M modified. The same $2M revenue / $2M funding limits; not usable "to provide, or as part of, a Competing Service" (any document parsing, OCR or extraction product competing with LlamaParse / LlamaCloud). Research Purposes are exempt, and they include benchmarking and publishing results | **No** |
-| `Qwen/Qwen3.8-27B-FP8` | Tier 2: charts, forms | Apache-2.0 | Yes |
+| `Qwen/Qwen3.8-27B-FP8` | the larger model: charts, forms | Apache-2.0 | Yes |
 | `docling-project/docling-layout-heron` | layout regions | Apache-2.0 | Yes |
-| `PaddlePaddle/PP-DocLayoutV3_safetensors` | layout arbiter, chart boxes | Apache-2.0 | Yes |
+| `PaddlePaddle/PP-DocLayoutV3_safetensors` | layout arbiter (decides which of two nested layout boxes to keep), chart boxes | Apache-2.0 | Yes |
 | `Qwen/Qwen3.5-122B-A10B-FP8` | off in mixed_v5 | Apache-2.0 | Yes |
 | `lightonai/LightOnOCR-3-4B` (4.5B) | proposed juror | Apache-2.0 | Yes |
 | `infly/Infinity-Parser2-Pro` (35B MoE) and `-Flash` (2.2B) | proposed juror | Apache-2.0 | Yes |
 | `opendatalab/MinerU2.5-Pro-2605-1.2B` | possible juror | Apache-2.0 (the older `MinerU2.5-2509-1.2B` is AGPL-3.0) | Yes |
-| `dots-studio/dots.mocr` (3B) | stand-in juror only | MIT, plus a "dots.mocr License Agreement" with prohibited uses, among them "unauthorized digitization of publications/document scanning or bulk scraping" | **No** (use restrictions) |
-| `datalab-to/surya-ocr-2` | stand-in juror only | OpenRAIL (Datalab, the same family as Chandra) | **No** |
+| `dots-studio/dots.mocr` (3B) | juror through its published readings only | MIT, plus a "dots.mocr License Agreement" with prohibited uses, among them "unauthorized digitization of publications/document scanning or bulk scraping" | **No** (use restrictions) |
+| `datalab-to/surya-ocr-2` | juror through its published readings only | OpenRAIL (Datalab, the same family as Chandra) | **No** |
 | `KDLAI/KDL-Frontier-Parser-nano-v2` | not used | AGPL-3.0 | Yes, copyleft |
 
 Code: every runtime dependency in `pyproject.toml` (pypdfium2, pypdf, pydantic, numpy, scipy, Pillow, zstandard,
 markdown2, PyYAML) and vLLM is permissively licensed. The repository has no licence file, so it is not yet open
 source in the formal sense. Adding one (Apache-2.0 would match the open models) is Rohith's call.
 
-**The finding: both page readers fail the bar, not only Chandra.** OCRia-1 is not Apache-licensed: it carries
-the same revenue cap as Chandra plus a no-competing-service clause aimed at document parsers. Every ParseBench
-number so far rests on these two readers. Both licences allow research use that includes benchmarking and
-publishing, so the scores themselves are legitimate. A product built on them is not open source.
+**The finding: both page readers fail the open-source test, not only Chandra.** OCRia-1 is not Apache-licensed: it
+carries the same revenue cap as Chandra plus a no-competing-service clause aimed at document parsers. Every
+ParseBench number so far rests on these two readers. Both licences allow research use that includes benchmarking
+and publishing, so the scores themselves are legitimate. A product built on them is not open source.
 
 **Keeping them, with a disclosure.** This costs nothing. The write-ups and README would say: "open weights; the
 two page readers (Chandra-OCR-2, OCRia-1) are under modified OpenRAIL-M licences that restrict commercial use
@@ -180,17 +188,17 @@ above $2M revenue or funding, and use in competing products; every other model i
 readers on the public board at 78.50 and 78.39 against OCRia-1's 85.24 and Chandra 2's 77.54) is a new
 pipeline, not a patch:
 
-- two reader adapters with their output parsers, and selection rules re-derived on dev
+- two reader adapters with their output parsers, and selection rules re-derived on the tuning pages
 - a layout attention pass that does not use OCRia-1
 - reader calls on every page: about 6,300 PB2, RealDocBench and olmOCR-bench pages, times two
-- every Tier-2 call again, because the chart hints and form drafts come from the readings
+- every call to the larger model again, because the chart hints and form drafts come from the readings
 
 That is about 6 GPU-hours, about $15 on CloudRift, plus one to two days of engineering. On the single-model
 numbers it would likely cost points: OCRia-1 is about 6.7 points ahead of the best Apache reader. Before
 spending on it, a $0 estimate is possible. The published per-page readings of both Apache models are already in
-the cache as juror stand-ins, so a stand-in swap can be scored offline, as the 2026-11-25 stand-in runs did for
-OCRia-1. Wave (b) below runs the same two models on every scanned page, so its outputs also serve as the first
-real measurement for a swap.
+the cache, where the jury uses them in place of running the models, so a swap can be scored offline from those
+published readings, as the 2026-11-25 runs on published readings did for OCRia-1. Wave (b) below runs the same two
+models on every scanned page, so its outputs also serve as the first real measurement for a swap.
 
 ## 6. The next GPU wave (costed, not run)
 
@@ -212,7 +220,7 @@ cost on forms. No new code is needed.
 
 | benchmark | `qwen/form-kv-v3` | `qwen/chart-v2b` | pages |
 |---|---:|---:|---|
-| ParseBench, all 4,317 cases | 600 | 2 | forms 413, fillable_forms 97, insurance tables 44, the other subsets 46; the 2 dev chart pages of section 1 |
+| ParseBench, all 4,317 cases | 600 | 2 | forms 413, fillable_forms 97, insurance tables 44, the other subsets 46; the 2 tuning chart pages of section 1 |
 | RealDocBench (581 documents) | 386 | 1 | 394 documents pending |
 | olmOCR-bench (1,403 pages) | 9 | 0 | 9 pages pending |
 | **total** | **995** | **3** | |
@@ -227,25 +235,25 @@ answers are in may find a few second-wave calls (mixed_v5's fill-in had 3).
 of other open models. It keeps the one the jurors' readings resemble more (the in-house word, digit-token and
 word-pair similarity; never the benchmark's scorer).
 
-**What is known.** Only a stand-in estimate exists. It used the jurors' readings published for the
-leaderboard, on fable_v4:
+**What is known.** Only an estimate exists. It used the jurors' readings published for the leaderboard, in place of
+running the models, on fable_v4:
 
-- dev text 87.42 -> 88.47 (36 pages up, 9 down); check text 90.26 -> 90.48 (10 up, 1 down)
-- dev text formatting 91.40 -> 91.19
-- About +0.15 overall on dev and +0.04 on check.
+- tuning-page text 87.42 -> 88.47 (36 pages up, 9 down); held-back text 90.26 -> 90.48 (10 up, 1 down)
+- tuning-page text formatting 91.40 -> 91.19
+- About +0.15 overall on the tuning pages and +0.04 on the held-back pages.
 - On tables the in-house similarity changes sign with its margin, so the jury stays off pages with tables. The
-  101 scanned complex-header pages get no jury until a table similarity holds up on dev.
+  101 scanned complex-header pages get no jury until a table similarity holds up on the tuning pages.
 
 **Jurors.** Apache-2.0 only:
 
 - `lightonai/LightOnOCR-3-4B`: an adapter exists on `fable-push90`.
 - `infly/Infinity-Parser2-Pro`: 35B MoE, about 70 GB in BF16, fits one GPU. It needs a new adapter.
 
-dots.mocr and Surya, two of the six stand-in jurors, are not open source (section 5) and are dropped. In the
-offline stand-in study, LightOnOCR-3-4B alone gave 1.59 of the six jurors' 1.94 dev text points (with the
-benchmark's metric as the similarity), so an Apache-only jury should keep most of the gain.
+dots.mocr and Surya, two of the six jurors in that estimate, are not open source (section 5) and are dropped. In
+the offline study on published readings, LightOnOCR-3-4B alone gave 1.59 of the six jurors' 1.94 tuning-page text
+points (with the benchmark's metric as the similarity), so an Apache-only jury should keep most of the gain.
 
-**Pages.** All pages without a text layer: ParseBench 249 (dev 201, check 48: text 105, complex headers 101,
+**Pages.** All pages without a text layer: ParseBench 249 (tuning 201, held-back 48: text 105, complex headers 101,
 layout 29, other 14), RealDocBench 408 of 581, olmOCR-bench 183 of 1,403. That is 840 pages per juror, 1,680
 calls.
 
@@ -254,8 +262,8 @@ calls.
 
 **Code first, on CPU.** Port `models/adapters/jury.py` and `lighton.py` and the jury selection step from
 `fable-push90`, and write the Infinity-Parser2 adapter. The selection step sits in `fixes/select.py`, which Fable
-owns, so it goes in as a separate module that `select.py` calls. Before the rental, test the jury on dev with
-stand-ins.
+owns, so it goes in as a separate module that `select.py` calls. Before the rental, test the jury on the tuning
+pages with the published readings.
 
 **Keep it only if** RealDocBench and olmOCR-bench do not lose. 408 of RealDocBench's 581 documents are scans,
 so this is a real outside test.
@@ -264,15 +272,15 @@ so this is a real outside test.
 
 **What it is.** Where the three chart reads disagree in table structure, the vote cannot align them and falls
 back to one read. A Qwen3.8-27B thinking call is shown the chart crop and the distinct candidate tables, in two
-orders. The choice is kept only when both orders agree, as in the 2026-11-27 arbiter pilot, which was right
-82% of the time where it decided.
+orders. The choice is kept only when both orders agree, as in the 2026-11-27 pilot of an arbiter (a model that
+picks between two readings), which was right 82% of the time where it decided.
 
-**Pages.** 179 dev pages (166 with a structure disagreement, 13 where only the values disagree) and 29 check
-pages, about 280 chart crops in all. The check pages were counted from the reads alone and not opened.
-RealDocBench and olmOCR chart pages are selected by the same rule at plan time.
+**Pages.** 179 tuning pages (166 with a structure disagreement, 13 where only the values disagree) and 29
+held-back pages, about 280 chart crops in all. The held-back pages were counted from the reads alone and not
+opened. RealDocBench and olmOCR chart pages are selected by the same rule at plan time.
 
-**Headroom (dev).** A perfect pick gains 7.1 page-points, +1.5 dev chart points, which is +0.25 overall. At the
-pilot's accuracy and decision rate, expect about +0.6 chart points, +0.1 overall.
+**Possible gain (tuning pages).** A perfect pick gains 7.1 page-points, +1.5 tuning-page chart points, which is
++0.25 overall. At the pilot's accuracy and decision rate, expect about +0.6 chart points, +0.1 overall.
 
 **Calls.** About 560 calls (2 orders x 280 crops), at about 4,500 output tokens each. That is about 2.5M tokens,
 about 40 minutes on two GPUs.
@@ -289,17 +297,17 @@ on CPU first.
 
 - **Total:** about $10. Each rental runs under the usual watchdog: it terminates on finished, failed, 15 minutes
   idle, or a deadline at twice the estimate.
-- **After wave 1, on CPU:** re-plan until nothing is missing. Then score all 4,317 cases, check, RealDocBench and
-  olmOCR-bench for both mixed_v5 at `6a21f19` (the post-audit baseline) and open90_charts.
-- **After wave 2:** (b) and (c) are each kept only if dev gains and neither outside benchmark loses. Check is
-  scored last.
+- **After wave 1, on CPU:** re-plan until nothing is missing. Then score all 4,317 cases, the held-back pages,
+  RealDocBench and olmOCR-bench for both mixed_v5 at `6a21f19` (the post-audit baseline) and open90_charts.
+- **After wave 2:** (b) and (c) are each kept only if the tuning pages gain and neither outside benchmark loses.
+  The held-back pages are scored last.
 
 **Expected effect.** Wave 1 restores the ability to score; it adds nothing by itself. (b) is about +0.04 overall
-on check and +0.15 on dev, from the stand-in estimate. (c) is about +0.1 on dev, with a ceiling of +0.25.
-Together that is about +0.2 to +0.3 overall. The audit has already taken some points off mixed_v5's 89.48 on all
-cases: charts alone lost 0.09 overall. So **90 on all cases is out of reach with this wave.** It would need
-better value reading on unlabelled charts (54% of the chart loss), and Qwen3.8-27B is already the best open
-model on the board's chart dimension (65.15).
+on the held-back pages and +0.15 on the tuning pages, from the estimate on published readings. (c) is about +0.1 on
+the tuning pages, with a ceiling of +0.25. Together that is about +0.2 to +0.3 overall. The audit has already taken
+some points off mixed_v5's 89.48 on all cases: charts alone lost 0.09 overall. So **an overall score of 90 on all
+cases is out of reach with this wave.** It would need better value reading on unlabelled charts (54% of the chart
+loss), and Qwen3.8-27B is already the best open model on the board's chart dimension (65.15).
 
 ## 7. Reproduce
 

@@ -387,7 +387,7 @@ On forms, the scorer's own reference renderer writes `- **Caption**: value` and 
 and that text scores 1.000 [V]. Bold bullets are safe there only because every line is a real field: a bold
 or bulleted `key: value` line that is not a reference field costs an unscaled minor [R]. We therefore write
 plain lines. Whether a bare `Caption:` can absorb a following non-caption line (Neon's concern) is still
-unverified; it is an A/B on the dev split in milestone M3.
+unverified; it is an A/B test on the tuning pages in milestone M3.
 
 **Layout writer.** Leaderboard CI re-scores published outputs with the base branch's harness and never loads
 our code [V]. The output must satisfy the default adapter natively:
@@ -400,7 +400,7 @@ our code [V]. The output must satisfy the default adapter natively:
 - Item text goes in `md` (preferred over `value` by the reader [V]). Table items carry their HTML in `md`;
   the reader reduces it to cell text [V].
 - A multi-line text region may carry one segment per line with `start_index`/`end_index` into its `md` [V];
-  we start with one segment per region and test per-line segments on the dev split.
+  we start with one segment per region and test per-line segments on the tuning pages.
 - `raw_output` holds only our version, config hash and cost numbers. It must not contain a `pages` list whose
   items look like LlamaParse items, nor keys other adapters match on (`parse_quality_score`, `_config.mode`,
   page-level `elements`) [V].
@@ -437,8 +437,8 @@ a `page_number` other than the real one; a looped passage (n-gram repetition).
 Leaderboard numbers below are from `leaderboard-v2.csv` at `6463ac1` [V]. Those rows were scored at an older
 harness commit (`d7efdbc`) [V], so M0 re-scores the reference systems on our pin before any comparison.
 
-**Candidate models to benchmark per job.** Each bake-off runs on a fixed 300-page stratified dev sample and
-is decided by dev score per GPU-second.
+**Candidate models to benchmark per job.** Each bake-off runs on a fixed 300-page sample of the tuning pages,
+drawn from every subset in proportion, and is decided by tuning-page score per GPU-second.
 
 | Job | Candidates | Evidence for inclusion |
 |---|---|---|
@@ -468,7 +468,7 @@ is decided by dev score per GPU-second.
 
 - **Reading order** from the grounding VLM's block order, checked against a deterministic column analysis
   (XY-cut on native lines). v1 found the VLM's order scored better than the detector's [V, code comment].
-  Disagreement is a soft finding; the arbiter is the second page model's order.
+  Disagreement is a soft finding; the tie-breaker is the second page model's order.
 - **Scans and untrusted lines.** Two OCR reads from different models. Lines are aligned; where both agree
   the text is accepted. Disagreements on critical tokens (numbers, ids, units, negators) trigger a
   high-resolution crop re-read, and the majority of three wins. Non-critical disagreements take the primary
@@ -630,7 +630,7 @@ gap. Measurement has to.
 8. **C7 Write** as in §1.8.
 
 **Raster charts** (at most about 17% of chart pages by the sample [R]). First version: K=3 reads, per-cell
-median, same validators. Second version, only if the dev split shows it pays: measurement by classical image
+median, same validators. Second version, only if the tuning pages show it pays: measurement by classical image
 processing guided by the schema read (colour quantisation, connected components for bars, per-colour column
 scans for lines, calibrated by OCR'd tick labels). No training is involved. This is the last chart item.
 
@@ -644,10 +644,10 @@ categories on a continuous time axis; combination charts on two axes; text conve
 page behaves like a raster chart). The diagnostics in C1 exist to route these to the model path instead of
 emitting a confident wrong table.
 
-**Chart feasibility spike (in M1, CPU only, 2 days).** Run the refactored v1 decompiler on the dev chart
-pages and report, per chart: decompiled or not, hard checks passed or not, and `chart_next` for pages where
-all charts passed versus the rest. This turns the estimate below into a measurement before the main chart
-work is scheduled.
+**Chart feasibility spike (in M1, CPU only, 2 days).** Run the refactored v1 decompiler on the chart pages
+of the tuning set and report, per chart: decompiled or not, hard checks passed or not, and `chart_next` for
+pages where all charts passed versus the rest. This turns the estimate below into a measurement before the
+main chart work is scheduled.
 
 **Expected** [U]: 76–86, centre 81. Reasoning by bucket, all shares assumed: about 60% of pages fully
 decompiled and bound, scoring about 95; about 25% partly right, about 70; about 15% on the model path,
@@ -673,15 +673,15 @@ fine-tuning was available for the model path; without it I lower the top end.
 
 **Model.** heron as the detector. LightOnOCR-3-4B grounding (or Infinity-Parser2-Pro's JSON layout) for
 elements the detector misses and for scans, where there are no native words to snap to. PP-DocLayoutV3 is
-added only if an ablation on the dev split shows a gain. I do not plan a three-way weighted box fusion: the
-board's best layout score is 90.31 and five open systems sit between 86.2 and 88.3 [V], so the headroom is in
-snapping, splitting and de-duplication, and each extra detector adds duplicates to remove.
+added only if a with-and-without test on the tuning pages shows a gain. I do not plan a three-way weighted box
+fusion: the board's best layout score is 90.31 and five open systems sit between 86.2 and 88.3 [V], so the
+headroom is in snapping, splitting and de-duplication, and each extra detector adds duplicates to remove.
 
 **Checks.** Every trusted word belongs to at most one text-like item; no item box contains another item of
 the same kind; picture regions have one box; no box larger than 80% of the page unless it is a table or
 picture; item count sanity versus the markdown block count.
 
-**Open measurement on the dev split.** Whether text inside pictures should be attributed to the picture
+**Open measurement on the tuning pages.** Whether text inside pictures should be attributed to the picture
 item (v1 does this [V]) or emitted as separate boxes (penalised per the report [R]); whether per-line
 segments beat one box per paragraph.
 
@@ -787,15 +787,15 @@ usually underperforms its estimate.
   snapshot hash.
 - **Bumps.** The harness and dataset change often (the changelog shows three releases in five days [V]).
   A bump is its own change: re-score the last accepted run on the new pin from cached outputs, record the
-  delta, then continue.
-- **Split.** 80% dev, 20% holdout, grouped by source document, stratified by subset, fixed seed, written
-  once to `evalkit/splits/v1.json`.
+  change, then continue.
+- **Split.** 80% tuning pages ("dev"), 20% held-back pages ("holdout"), grouped by source document, split
+  the same way within each subset, fixed seed, written once to `evalkit/splits/v1.json`.
   - A group is the source document across all subsets. Several sampled files are pages of one report
     (for example four pages of `ac8b3538-en` in the chart sample [V]).
-  - Forms are grouped by form template, not by page, so the holdout contains unseen forms.
+  - Forms are grouped by form template, not by page, so the held-back pages contain forms never seen in tuning.
   - Group keys are derived from test-case metadata and file stems. This is evaluation-side code; the parser
     never sees it.
-- **Holdout discipline.** Scored only at milestone gates. Per-page details of holdout cases are not
+- **Rules for the held-back pages.** Scored only at milestone gates. Per-page details of held-back cases are not
   inspected. The viewer hides them by default.
 
 ### 3.2 Full scoring from cached outputs
@@ -810,11 +810,12 @@ docparse bench ingest --run <id>                             # _next_score.json 
   compute. CI fails a submission that differs by more than 0.5 [V].
 - A cache miss during `bench run` is an error that writes a manifest; it never silently skips a page.
 - Per-page outputs are memoised (§1.6), so a change that touches only the chart writer re-runs chart pages
-  only. CI needs about 20 minutes to re-score one row [V]; a local full dev re-score should be in the same
-  range [U].
+  only. CI needs about 20 minutes to re-score one row [V]; a local re-score of all tuning pages should be in
+  the same range [U].
 - **M0 also scores the published outputs of reference systems** (LlamaParse Agentic Plus, Infinity-Parser2
   Pro, LightOnOCR-3 4B, KDL) on the pin and the split. That costs no GPU and gives per-page baselines, a
-  per-page oracle, and the dev/holdout gap for systems that were certainly not tuned on our split.
+  per-page oracle, and the gap between tuning and held-back pages for systems that were certainly not tuned on
+  our split.
 
 ### 3.3 Error classes ranked by overall points lost
 
@@ -835,24 +836,25 @@ by class that the harness already writes as `policy_inputs` [V].
 
 ### 3.4 Regression tracking and acceptance
 
-- **Ledger.** One row per run: scores per dimension and per subset on dev, on holdout when evaluated, GPU
-  seconds per page, counts of lint fallbacks and zero-score pages.
+- **Ledger.** One row per run: scores per dimension and per subset on the tuning pages, on the held-back pages
+  when evaluated, GPU seconds per page, counts of lint fallbacks and zero-score pages.
 - **Paired report** (extended from v1's `scripts/paired_report.py`, which already rejects mismatched
   evaluator versions and coverage [V]): per-page wins and losses between two runs, per dimension.
-- **A change is accepted when all of these hold on the dev split:**
+- **A change is accepted when all of these hold on the tuning pages:**
   1. Overall improves by at least 0.05, or the change is declared a refactor and moves overall by less
      than 0.02.
   2. No dimension falls by more than 0.3 and no subset by more than 0.5, unless the trade is written down
      and overall still improves.
-  3. For a claimed gain, a paired bootstrap over documents gives at least 90% probability that the
-     difference is positive.
+  3. For a claimed gain, a bootstrap over documents, with the same pages scored before and after, gives at
+     least 90% probability that the difference is positive.
   4. Zero-score pages and lint fallbacks do not increase.
   5. Contract, rename-invariance and isolation tests pass.
   6. The change in GPU seconds per page is recorded.
-- **Overfitting review** at each milestone gate: if the holdout gain is less than half the dev gain for
-  that milestone, the thresholds added in the milestone are reviewed and the simplest ones kept.
+- **Overfitting review** at each milestone gate: if the gain on held-back pages is less than half the gain on
+  tuning pages for that milestone, the thresholds added in the milestone are reviewed and the simplest ones
+  kept.
 - **Tunables** live in one config file. Each has a comment with the run that set it. Thresholds are tuned
-  on dev only.
+  on the tuning pages only.
 - **Quirk register.** A short list of scorer behaviours we observed and deliberately do not exploit
   (first entry: untitled contradicting chart copies are not charged [V]).
 
@@ -946,7 +948,7 @@ database), and its metric panels, which Neon reports cover PB1 metrics only [U].
 ## 5. Phased plan
 
 Effort is for one strong engineer. GPU spend is my estimate from the report's throughput figures [U].
-Scores are on the dev split, on the pinned harness. Targets are exit criteria; if a milestone misses, the
+Scores are on the tuning pages, on the pinned harness. Targets are exit criteria; if a milestone misses, the
 loss table decides whether to continue or move on.
 
 | # | Milestone | Work | Exit criteria (dev) | Effort | GPU | Main risks |

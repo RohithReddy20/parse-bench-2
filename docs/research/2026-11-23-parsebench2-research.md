@@ -256,7 +256,7 @@ averaged, then the subsets are combined with fixed weights (`next_score.py:37-59
 - **Box tightness:** the scorer already forgives text boxes that are looser than the reference, within
   annotated margins, but not tables, pictures, captions or rotated items
   (`layout_grounding_score.py:146-193`). Our "+10% of word height" came from two sample pages only.
-  Never pad tables or pictures; re-measure text padding on the dev split.
+  Never pad tables or pictures; re-measure text padding on the tuning pages.
 - **One box per picture, heading, table, page header and page footer.** In the simulations, dropping
   pictures cost 33–49%.
 - **Granularity:** line-level or paragraph-level boxes both pass for text.
@@ -476,7 +476,7 @@ react-markdown/rehype-raw) already does grounding overlays and markdown↔box li
   worth about 2.9 table pages overall)
 - per-dimension diff views: table and chart cells against the reference, a forms field checklist, and
   reference vs predicted layout boxes with the reason each failed
-- holdout pages hide their answer keys and error details by default
+- held-back pages hide their answer keys and error details by default
 
 The last four came from Neon's review. Keep the Python, PDF and Modal work in a FastAPI service rather
 than Next.js route handlers, and index published leaderboard outputs locally (SQLite or DuckDB) so
@@ -506,7 +506,7 @@ point to the report before these edits.
 - fillable forms have little headroom
 
 **Disputed:** box padding. The scorer's outward tolerance makes padding text boxes roughly neutral and
-padding tables or pictures harmful. Our +10% came from two pages, so settle it on the dev split.
+padding tables or pictures harmful. Our +10% came from two pages, so settle it on the tuning pages.
 
 **New ideas worth keeping:**
 - **Charts:**

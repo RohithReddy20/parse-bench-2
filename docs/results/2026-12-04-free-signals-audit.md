@@ -1,20 +1,26 @@
 # Free-signals audit: Gate 3 replay and the scan jury's formatting carry-over
 
-Date: 2026-12-04. Branch `open91-gates`. No GPU, no model call, dev fold only, one scorer worker (peak 204 MB
-in one process). No file under `src/` was changed. Baseline: `open90_v6`.
+**What this means.** This audit reused saved answers, with no GPU, to see whether any Gate 3 or scan-jury idea
+deserved more GPU money. None did: loosening the header check lowered the gain, a full header-rewrite run would
+add only about +0.04 overall, and most of the ranker's votes were cut off. The scan jury with formatting copied
+over from Chandra was the one change that cleared zero on the tuning pages (+0.08 overall), by a hair. The advice
+was to ship `open90_v6` to main as it is.
+
+Date: 2026-12-04. Branch `open91-gates`. No GPU, no model call, tuning pages only, one scorer worker (peak 204 MB
+in one process). No file under `src/` was changed. Baseline: `open90_v6`. The `scripts/gates/` files named here are on branch `open91-gates`, not on `main`.
 
 ## Verdict
 
-| Signal | Result on dev | Verdict |
+| Signal | Result (tuning pages) | Verdict |
 |---|---|---|
-| Gate 3B, looser header check | every loosening lowers the gain (+2.99 strict, +2.24 loosened) | **No-go.** The check is not too strict |
-| Gate 3B at full scale | about +0.25 tables, +0.04 overall, for about 1.85 USD and a new model | **No-go** |
-| Gate 3A, ranker | 102 of 164 votes were cut off at the token limit; nothing more can be read without a GPU | **No-go on free data** |
-| Scan jury with formatting carry-over | overall +0.08 (95% interval +0.00 to +0.16); formatting loss gone | **Passes, barely** |
+| Gate 3B, looser header check | every loosening lowers the gain (+2.99 strict, +2.24 loosened) | **Dropped.** The check is not too strict |
+| Gate 3B at full scale | about +0.25 tables, +0.04 overall, for about 1.85 USD and a new model | **Dropped** |
+| Gate 3A, ranker | 102 of 164 votes were cut off at the token limit; nothing more can be read without a GPU | **Dropped on free data** |
+| Scan jury with formatting carry-over | overall +0.08 (likely range +0.00 to +0.16); formatting loss gone | **Passes, barely** |
 
 **Nothing here justifies more GPU spend. Ship `open90_v6` to main as it is.** The jury with the carry-over is
-the one change that clears zero on dev, by a hair, and it costs no GPU; it is a follow-up behind an option,
-not a reason to hold the merge. It has not been checked on the check fold or on outside documents.
+the one change that clears zero on the tuning pages, by a hair, and it costs no GPU; it is a follow-up behind an
+option, not a reason to hold the merge. It has not been tried on the held-back pages or on outside documents.
 
 ## 1. Gate 3B: the header check (`scripts/gates/gate3_replay.py`)
 
@@ -34,7 +40,7 @@ can fail more than one):
 Two generic loosenings were replayed and scored without the ranker's veto (the new rewrites were never ranked),
 against the same no-veto variant of the run:
 
-| Variant | Tables rewritten | Targets (40 pages) | Delta | Pages up / down | Controls |
+| Variant | Tables rewritten | Targets (40 pages) | Change | Pages up / down | Controls |
 |---|---:|---:|---:|---:|---:|
 | `open90_v6` | | 72.71 | | | 99.08 |
 | run, with the veto | 22 | 74.02 | +1.32 | 9 / 1 | +0.00 |
@@ -45,8 +51,8 @@ against the same no-veto variant of the run:
 
 - **The strict check earns its keep.** Each loosening lets in rewrites that lose points; of the 22
   unlocatable headers, 14 change nothing and the other 8 cost 1.4 points.
-- **Scale.** The 40 targets are the 40 worst of the 274 dev pages with a header error. The no-veto gain is
-  +0.09 points over all 1,398 dev table pages, a quarter of those pages' header loss. The same quarter on all
+- **Scale.** The 40 targets are the 40 worst of the 274 tuning pages with a header error. The no-veto gain is
+  +0.09 points over all 1,398 tuning table pages, a quarter of those pages' header loss. The same quarter on all
   274 pages is about +0.25 on tables, **+0.04 overall**; a perfect header repair is +1.0 on tables, +0.17 overall.
 - **Cost of a full run** (estimate from the run's 38 request-seconds per table at 48 in flight): about 3,400
   born-digital tables in ParseBench 2, 45 minutes plus a 10-minute boot on the RTX PRO 6000, **about 1.85 USD**.
@@ -69,18 +75,18 @@ against the same no-veto variant of the run:
 
 ## 3. Scan jury with formatting carry-over (`scripts/gates/gate_jury_fmt.py`)
 
-On the 33 dev pages where the jury takes OCRia-1's reading, `carry` aligns its words with Chandra-2's
+On the 33 tuning pages where the jury takes OCRia-1's reading, `carry` aligns its words with Chandra-2's
 (`difflib`, reading order) and gives each paired word Chandra's bold, italic, underline and strikethrough, and
 each line Chandra's heading level when most of its words sit in one. Words, order and line breaks are OCRia-1's,
-unchanged on all 33 pages; 10,677 of 11,163 words found a partner. The 121 jury-scoped dev cases, rescored:
+unchanged on all 33 pages; 10,677 of 11,163 words found a partner. The 121 tuning cases in the jury's scope, rescored:
 
-| Against `open90_v6` | Text (99 cases) | Pages up / down | Formatting (96 cases) | Pages up / down | Dev text | Dev formatting | Dev overall |
+| Against `open90_v6` | Text (99 cases) | Pages up / down | Formatting (96 cases) | Pages up / down | All tuning: text | All tuning: formatting | All tuning: overall |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | jury as run | +1.99 | 22 / 6 | −0.93 | 9 / 16 | +0.50 | −0.17 | +0.055 (−0.02 to +0.14) |
 | **jury with carry-over** | +2.00 | 22 / 6 | −0.14 | 9 / 7 | +0.50 | −0.03 | **+0.079 (+0.00 to +0.16)** |
 
 - **The formatting loss is recovered:** +0.79 on the scoped text cases against the jury as run (16 up, 5 down,
-  interval +0.04 to +1.84). Text is untouched. Headings, strikeout, underline and layout cases do not move.
+  likely range +0.04 to +1.84). Text is untouched. Headings, strikeout, underline and layout cases do not move.
 - The "jury as run" row reproduces the recorded ablation (text +0.50, 22 / 6; formatting 9 / 16).
-- **Still open:** the 40 check cases were not scored, no outside document was tried, and the prototype works on
+- **Still open:** the 40 held-back cases were not scored, no outside document was tried, and the prototype works on
   the two finished pages; it is not in the pipeline.

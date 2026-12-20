@@ -1,30 +1,39 @@
 # OCRia-1 baseline, re-scored (M0, Task 4)
 
-Date: 2026-11-24. OCRia-1's published ParseBench 2 outputs, scored here with the harness's own scorer. No GPU.
+**What this means.** Scoring OCRia-1's published outputs with the benchmark's own scorer gives exactly the
+leaderboard score, 85.24 overall, with every dimension equal to two decimals. So our scoring setup matches the
+leaderboard. The 80/20 split into tuning pages and held-back pages is fixed here, before any change, and the two
+groups already differ by several points in tables and layout, so gains are judged on the same pages scored
+before and after.
 
-Pins: harness `run-llama/ParseBench@6e4479a`, dataset `llamaindex/ParseBench-2@2e954075`,
+Date: 2026-11-24. OCRia-1's published ParseBench 2 outputs, scored here with the benchmark's own scorer. No GPU.
+
+Versions: benchmark code `run-llama/ParseBench@6e4479a`, dataset `llamaindex/ParseBench-2@2e954075`,
 published outputs `llamaindex/ParseBench-2-results@497e243f` (`results/ocria_1/`).
-Ledger run `published-ocria_1-baseline`, code `7e972ef`.
+Recorded as run `published-ocria_1-baseline`, code `7e972ef`.
 
-Command: `uv run python -m evalkit score-published --pipeline ocria_1` (explodes the 13 published JSONL files
-and runs `parse-bench evaluation run --next ... --next_only`, the command the leaderboard's own re-score uses).
+Command: `uv run python -m evalkit score-published --pipeline ocria_1` (splits the 13 published JSONL files
+into pages and runs `parse-bench evaluation run --next ... --next_only`, the same command the leaderboard uses
+to re-score).
 
-## Result: the board score is reproduced exactly
+## Result: the leaderboard score is reproduced exactly
 
 | | Overall | Text | Formatting | Tables | Charts | Layout | Forms |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Board | 85.24 | 87.87 | 91.58 | 86.28 | 77.66 | 85.96 | 82.10 |
+| Leaderboard | 85.24 | 87.87 | 91.58 | 86.28 | 77.66 | 85.96 | 82.10 |
 | This run, all pages | 85.24 | 87.87 | 91.58 | 86.28 | 77.66 | 85.96 | 82.10 |
-| Development part (80%) | 85.23 | 87.66 | 91.68 | 85.32 | 77.47 | 87.18 | 82.10 |
-| Check slice (20%) | 85.34 | 88.63 | 91.23 | 90.05 | 78.53 | 81.51 | 82.10 |
+| Tuning pages (80%) | 85.23 | 87.66 | 91.68 | 85.32 | 77.47 | 87.18 | 82.10 |
+| Held-back pages (20%) | 85.34 | 88.63 | 91.23 | 90.05 | 78.53 | 81.51 | 82.10 |
 
-Gate (plan Task 4): overall within 0.1 and every dimension within 0.5 of the board. Passed, with every value
-equal to two decimals. All 4,317 pages were scored, and no page was left out of an average.
+The test it had to pass (plan Task 4): overall within 0.1 and every dimension within 0.5 of the leaderboard.
+It passed, with every value equal to two decimals. All 4,317 pages were scored, and no page was left out of an
+average.
 
-The development part and the check slice are the 80/20 split of `evalkit/splits_data/v1.json` (by source
-document, seed `docparse-v2-split-35`). The slice is small, so its tables (90.05) and layout (81.51) differ
-from the development part by several points before we have changed anything. Gains will be judged on the
-development part and on paired differences, not on the raw gap between the two.
+The tuning pages (used to choose settings) and the held-back pages (never used to choose settings) are the
+80/20 split of `src/evalkit/splits_data/v1.json`, made by source document with seed `docparse-v2-split-35`. The
+held-back group is small, so its tables (90.05) and layout (81.51) already differ from the tuning pages by
+several points before anything was changed. Gains will be judged on the tuning pages and on the same pages
+scored before and after, not on the raw gap between the two groups.
 
 ## Per subset
 

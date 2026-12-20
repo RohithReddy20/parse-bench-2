@@ -1,5 +1,11 @@
 # Do the corrections help outside ParseBench 2? Two public benchmarks
 
+**What this means.** On two public benchmarks the corrections were never tuned on, they make no measurable
+difference: on real forms (RealDocBench) field values found move by +0.11, and olmOCR-bench goes from 76.05 to
+75.99, inside the scorer's own ±0.9. So the ParseBench 2 gain in text, tables, formatting and forms should be
+read as fit to that benchmark's documents and scorer, not as a better parser in general. Whether the chart and
+layout gains carry over is still untested.
+
 Date: 2026-11-25. The same two outputs are compared on documents the corrections were never tuned on:
 "plain" is OCRia-1's markdown as it is (`configs/ocria_own.yaml`), "corrected" is OCRia-1 plus every kept
 correction (`configs/own_best.yaml`), both without layout. No rule was changed for these tests and no failure
@@ -7,10 +13,10 @@ was studied.
 
 ## 1. Real forms: RealDocBench (Extend, 2026)
 
-581 one-page forms (mortgage 222, finance 172, supply chain 113, medical 74), 1,356 questions with typed gold
-answers; data `Extend-AI/RealDoc-Bench` at `08dde9d2`. The benchmark's own scorer sends the markdown to a paid
-Gemini model before comparing answers, so it was not run. The measure used instead is deterministic and the
-same for both outputs: is each gold field value present in the document's markdown (numbers compared by
+581 one-page forms (mortgage 222, finance 172, supply chain 113, medical 74), 1,356 questions with typed
+correct answers; data `Extend-AI/RealDoc-Bench` at `08dde9d2`. The benchmark's own scorer sends the markdown to
+a paid Gemini model before comparing answers, so it was not run. The measure used instead is a fixed check with
+no model, the same for both outputs: is each correct field value present in the document's markdown (numbers compared by
 value, dates by date; "loose" also forgives spacing and punctuation). Check-box states, choices and empty
 fields cannot be judged by presence and are not scored, which leaves 1,039 questions and 2,686 fields.
 572 OCRia-1 page reads, about 35 minutes on an A100-40GB.
@@ -49,7 +55,7 @@ have a text layer. 1,402 OCRia-1 page reads, about 65 minutes on an A100-40GB.
 | Tables | 1,022 | 92.17 | 91.98 | -2 |
 | Page not empty or looping | 1,394 | 99.78 | 99.93 | +2 |
 
-- The scorer's own interval is ±0.9 for each output, so the two are the same. The corrected markdown differs
+- The scorer's own likely range is ±0.9 for each output, so the two are the same. The corrected markdown differs
   on 258 of 1,403 pages; 6 tests are failed only by the plain output and 13 only by the corrected one.
 - **The corrections do not help here, and are very slightly harmful.** Tables is the category where a gain
   was most expected, and it loses two tests.

@@ -1,19 +1,24 @@
 # OCRia-1 loss table (M0, Task 6)
 
+**What this means.** This shows where OCRia-1 loses its points on ParseBench 2, and it set the order of work.
+Charts lose the most (22.34 points, 3.72 overall), then forms, layout, tables, text and formatting. Most of the
+loss is on pages whose PDF has a text layer, where the PDF itself can help. Getting from 85.24 to above
+87.13 needs 1.89 overall points.
+
 Date: 2026-11-24. Where OCRia-1 loses its points on ParseBench 2, per error type per dimension. This table
 orders the fixes. It is computed from the baseline run with no GPU: `uv run python -m evalkit losses --run-id published-ocria_1-baseline`.
 
-Pins: harness `run-llama/ParseBench@6e4479a`, dataset `llamaindex/ParseBench-2@2e954075`,
+Versions: benchmark code `run-llama/ParseBench@6e4479a`, dataset `llamaindex/ParseBench-2@2e954075`,
 published outputs `llamaindex/ParseBench-2-results@497e243f` (`results/ocria_1/`).
-Ledger run `published-ocria_1-baseline`, code `7e972ef`.
+Recorded as run `published-ocria_1-baseline`, code `7e972ef`.
 
 ## How to read it
 
 - All numbers are points of a dimension (0–100). Overall points are a sixth of that.
 - A page's score is the smaller of two numbers: its **content** score (how much of the reference was
-  recovered) and its **severity cap** (what its error events allow). `Content` rows are what the first costs;
-  the cap rows are what the events cost on top. The two add up exactly to the points lost.
-- An **event** row is the gain if that error type never happened, recomputed page by page with the harness's
+  recovered) and its **severity cap** (the most its error events allow). `Content` rows are what the first
+  costs; the cap rows are what the events cost on top. The two add up exactly to the points lost.
+- An **event** row is the gain if that error type never happened, recomputed page by page with the benchmark's
   own `metric_policy.score_metric`. Event rows overlap (the first error of a severity costs the most), so they
   are a ranking, not a sum.
 - Text and formatting save their counts per severity class only. Their rows share each class's gain among the
@@ -26,7 +31,7 @@ Ledger run `published-ocria_1-baseline`, code `7e972ef`.
 
 ## Where the points are
 
-| Dimension | Score | Lost | Content not recovered | Severity cap | Failed pages | Layout outcomes | Overall pts lost |
+| Dimension | Score | Lost | Content not recovered | Severity cap | Failed pages | Layout outcomes | Overall points lost |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | charts | 77.66 | 22.34 | 15.61 | 6.73 | — | — | 3.72 |
 | forms | 82.10 | 17.90 | 11.38 | 6.53 | — | — | 2.98 |
@@ -39,10 +44,10 @@ Getting from 85.24 to above 87.13 needs 1.89 overall points, which is 11.3 dimen
 
 ## Can the PDF reach these losses?
 
-A page counts as having a text layer when its PDF text has at least 50 characters. That is presence, not
-health: an OCR layer on a scan also counts.
+A page counts as having a text layer when its PDF text has at least 50 characters. That only says the layer is
+there, not that it is good: an OCR layer on a scan also counts.
 
-| Dimension | Subset | Pages with text layer | Mean score | Dim pts lost | Pages without | Mean score | Dim pts lost |
+| Dimension | Subset | Pages with text layer | Mean score | Points lost | Pages without | Mean score | Points lost |
 |---|---|---:|---:|---:|---:|---:|---:|
 | charts | charts | 567 | 77.6 | 22.32 | 1 | 89.2 | 0.02 |
 | formatting | headings | 100 | 97.1 | 0.36 | 0 | — | 0.00 |
@@ -67,7 +72,8 @@ health: an OCR layer on a scan also counts.
 | layout | 13.20 | 0.84 | 94% |
 | tables | 11.15 | 2.56 | 81% |
 | text | 8.47 | 3.66 | 70% |
-no text layer: 249 of 4317
+
+Pages with no text layer: 249 of 4317.
 
 4,068 of the 4,317 pages have a text layer. Charts, forms and layout lose almost everything on such pages.
 The exception is `complex_table_headers`: 101 of its 149 pages are images, and they hold 2.56 of the 13.72
@@ -75,7 +81,7 @@ table points lost. The text subset loses 3.66 of 12.13 on its 105 pages without 
 
 ## Work queue (all subsets of a dimension merged)
 
-| # | Dimension | Error type | Severity | Pages | Dimension pts | Overall pts |
+| # | Dimension | Error type | Severity | Pages | Points | Overall points |
 |---:|---|---|---|---:|---:|---:|
 | 1 | charts | content: points missing (recall) | — | 355 | 8.30 | 1.383 |
 | 2 | charts | content: points extra or wrong (precision) | — | 355 | 7.31 | 1.219 |
@@ -152,7 +158,7 @@ table points lost. The text subset loses 3.66 of 12.13 on its 105 pages without 
 
 ### Text
 
-| Subset | Error type | Severity | Pages | Dimension pts |
+| Subset | Error type | Severity | Pages | Points |
 |---|---|---|---:|---:|
 | text | content: words missing (recall) | — | 257 | 3.92 |
 | text | content: words extra or wrong (precision) | — | 199 | 2.13 |
@@ -171,7 +177,7 @@ table points lost. The text subset loses 3.66 of 12.13 on its 105 pages without 
 
 ### Formatting
 
-| Subset | Error type | Severity | Pages | Dimension pts |
+| Subset | Error type | Severity | Pages | Points |
 |---|---|---|---:|---:|
 | text | content: inline styles (bold, italic, ...) | — | 319 | 1.75 |
 | text | content: headings | — | 188 | 1.18 |
@@ -190,7 +196,7 @@ table points lost. The text subset loses 3.66 of 12.13 on its 105 pages without 
 
 ### Tables
 
-| Subset | Error type | Severity | Pages | Dimension pts |
+| Subset | Error type | Severity | Pages | Points |
 |---|---|---|---:|---:|
 | tables | content: cell content | — | 138 | 2.64 |
 | complex_table_headers | content: cell content | — | 97 | 1.61 |
@@ -209,7 +215,7 @@ table points lost. The text subset loses 3.66 of 12.13 on its 105 pages without 
 
 ### Charts
 
-| Subset | Error type | Severity | Pages | Dimension pts |
+| Subset | Error type | Severity | Pages | Points |
 |---|---|---|---:|---:|
 | charts | content: points missing (recall) | — | 355 | 8.30 |
 | charts | content: points extra or wrong (precision) | — | 355 | 7.31 |
@@ -228,7 +234,7 @@ table points lost. The text subset loses 3.66 of 12.13 on its 105 pages without 
 
 ### Layout
 
-| Subset | Error type | Severity | Pages | Dimension pts |
+| Subset | Error type | Severity | Pages | Points |
 |---|---|---|---:|---:|
 | layout | element not located (no box matches): text | — | 163 | 2.83 |
 | layout | extra box: holds words locked to another element | — | 191 | 1.93 |
@@ -247,7 +253,7 @@ table points lost. The text subset loses 3.66 of 12.13 on its 105 pages without 
 
 ### Forms
 
-| Subset | Error type | Severity | Pages | Dimension pts |
+| Subset | Error type | Severity | Pages | Points |
 |---|---|---|---:|---:|
 | forms | content: filled values | — | 312 | 4.31 |
 | forms | content: blank fields | — | 267 | 2.34 |
@@ -273,7 +279,7 @@ title together cost under 0.3. Recall is 84.5 and precision 85.8: points are mis
 with printed labels or measured geometry, keep OCRia-1's names), and name matching can be skipped at first.
 46% of the chart loss sits on 84 pages scoring under 0.5; those are the first pages to look at.
 
-**Forms (17.9 lost, 2.98 overall).** Filled values are the weakest lane (83.0 on 433 pages) and the largest
+**Forms (17.9 lost, 2.98 overall).** Filled values are the weakest part (83.0 on 433 pages) and the largest
 content row (4.3), followed by blank fields (2.6), check boxes (1.9) and a coverage cap on 20 pages (2.1).
 On top: wrong value 1.55, invented value 1.24, value without its caption 1.10, empty field omitted 1.06,
 value lost 0.85, box state flipped 0.53. 499 of 500 form pages have a text layer. This matches the plan
@@ -297,8 +303,8 @@ words 1.4, wrong number or identifier 1.1, name changed 0.6, spelling 0.5, block
 the loss is on pages with a text layer, so alignment to the text layer can reach it; 13 pages score 0.
 
 **Formatting (8.4 lost, 1.40 overall).** The smallest block. Inline styles 2.4, headings 1.5, a coverage cap
-on 15 pages 1.2, strikeout 0.8. The strikeout subset scores 77.75 with 21 pages at 0, but its slot weight is
-1/16, so fixing it fully is worth about 1.4 formatting points (0.23 overall). `bold added` is the most
+on 15 pages 1.2, strikeout 0.8. The strikeout subset scores 77.75 with 21 pages at 0, but its weight in the formatting
+score is 1/16, so fixing it fully is worth about 1.4 formatting points (0.23 overall). `bold added` is the most
 frequent event (1,105 times) and costs only 0.3.
 
 ## Order of work this suggests
@@ -312,5 +318,5 @@ By points available and by how directly the PDF holds the answer:
    needs no new reading of the page.
 5. Text (2.02 available; target +0.27), then formatting (1.40 available; target +0.24).
 
-These are OCRia-1's losses on all pages. The same table for the development part alone is one command:
+These are OCRia-1's losses on all pages. The same table for the tuning pages alone is one command:
 `python -m evalkit losses --run-id published-ocria_1-baseline --fold dev`.

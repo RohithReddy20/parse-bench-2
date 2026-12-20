@@ -1,5 +1,11 @@
 # Forms: what the data and the scorer look like (groundwork for the forms fix)
 
+**What this means.** This note studied the form pages and how the scorer reads them, before the forms repairs were
+built. Most of the loss is in the `forms` subset (500 pages), and it comes from structure (which value sits in
+which caption's slot), not misread text: every typed value is in the PDF's text layer, drawn as a separate
+overlay. One repair was measured here, a text-layer fallback for looped reads (forms 82.10 → 82.39), and kept as a
+safety net. The note ends with the repairs it planned to build next.
+
 Date: 2026-11-25. No GPU. Numbers come from OCRia-1's published readings (ledger run
 `published-ocria_1-baseline`) and from reading the harness scorer `forms_v2.py` at the pinned commit.
 
@@ -69,21 +75,23 @@ Lost in total: 97 page units, 56 through the proportional part and 41 through th
 
 A read that repeats itself (compresses 30 times or better, or hits the token limit) and holds under half of
 the PDF text layer's words is replaced by the text layer written as plain lines (`fallback_below: 0.5`,
-`src/docparse/fixes/fallback.py`). It applies to any page, not only forms.
+`src/docparse/fixes/fallback.py`). It applies to any page, not only forms. In the table, "tuning pages" are the
+part settings are chosen on; "held-back pages" are the rest.
 
-| Variant | Forms dev | Forms check | Forms all | Pages changed |
+| Variant | Forms, tuning | Forms, held-back | Forms, all | Pages changed |
 |---|---:|---:|---:|---:|
-| Stand-in readings | 82.10 | 82.10 | 82.10 | |
+| Published readings | 82.10 | 82.10 | 82.10 | |
 | Fallback whenever under half of the PDF words are read | 82.08 | 83.01 | 82.31 | 9 (3 got worse) |
 | Fallback only for looped reads | 82.18 | 83.06 | 82.39 | 6 (largest gains +0.64, +0.37, +0.35, +0.30) |
 
 The ungated version hurts pages where OCRia-1 deliberately skipped fine print, so the loop test stays.
 
-On the whole benchmark (run `all-fbloop` against `m0-roundtrip`, stand-in readings) the gated fallback changes
+On the whole benchmark (run `all-fbloop` against `m0-roundtrip`, published readings) the gated fallback changes
 8 pages: overall 85.23 → 85.32, text 87.87 → 88.06 (one page from 0 to 0.94), formatting 91.59 → 91.66,
 forms 82.10 → 82.39; tables, charts and layout unchanged. One page loses 0.01, none loses more. The pages are
-too few for the bootstrap to call it (P = 0.6 on the development part), so it is kept as a safety net, not
-counted as a tuned gain. It is on in `configs/standin_layout.yaml`.
+too few to show the gain is real (P = 0.6 on the tuning pages: the chance of a gain when source documents are
+drawn again at random), so it is kept as a safety net, not counted as a tuned gain. It is on in
+`configs/standin_layout.yaml`.
 
 ## 5. Why captions are not found
 
