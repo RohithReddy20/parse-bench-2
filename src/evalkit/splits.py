@@ -1,10 +1,11 @@
-"""Development part and check slice (design §8.2).
+"""Tuning pages and held-back pages (design §8.2).
 
-80% of source documents are the development part; 20% are a check slice that is scored on every run and whose
-pages are never inspected. A case's fold is a seeded hash of its group key, so cases added by later dataset
-releases get a fold without moving existing ones.
+80% of source documents give the tuning pages, the ones settings are chosen on. The other 20% give the held-back
+pages: they are scored on every run, but never looked at and never used to choose settings. The code calls the two
+sides folds, "dev" (tuning) and "check" (held-back). A case's side is a seeded hash of its group key, so cases added
+by later dataset releases get a side without moving existing ones.
 
-Group key (`group_key`), from the file stem, shared across subsets so a document never straddles the folds:
+Group key (`group_key`), from the file stem, shared across subsets so a document never sits on both sides:
   forms            `filled__<template>--p3__typed`, `blank__<template>--p2__blank`  -> the template
   fillable_forms   `<form>__p1`                                                      -> the form
   layout, text     `<category>__<document>[_p12]`                                    -> the document
@@ -15,8 +16,9 @@ Group key (`group_key`), from the file stem, shared across subsets so a document
   headings, strikeout, underline, complex_table_headers, dense_tables
                    `case-0030-<hash>`, `dense_table_418`                              -> the case itself
 
-The seed is the first of `docparse-v2-split-<n>` for which every subset's check share lies in [0.15, 0.25]
-(`choose_seed`); that is what "stratified by subset" means for a hash split. It is fixed here once.
+The seed is the first of `docparse-v2-split-<n>` for which every subset's held-back share lies in [0.15, 0.25]
+(`choose_seed`), so every subset keeps close to 20% held back even though the split is a hash. It is fixed here
+once.
 """
 
 from __future__ import annotations
@@ -105,7 +107,7 @@ def load_split(path: Path = SPLIT_FILE) -> dict[str, Fold]:
 
 
 def fold_of(example_id: str) -> Fold:
-    """The recorded fold, or the hash rule for a case a later dataset release added."""
+    """The recorded side (dev or check), or the hash rule for a case a later dataset release added."""
     split = load_split() if SPLIT_FILE.exists() else {}
     if example_id in split:
         return split[example_id]

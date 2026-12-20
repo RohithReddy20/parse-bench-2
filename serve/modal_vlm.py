@@ -5,7 +5,7 @@ Supports any OpenAI-compatible VLM served by vLLM:
   - Qwen/Qwen3-VL-8B-Instruct    (image + optional text prompt, e.g. vector-hinted chart reading)
   - allenai/olmOCR-2-7B-1025     (degraded scan / multi-column / math specialist)
   - datalab-to/chandra-ocr-2     (degraded scan / handwriting / layout specialist)
-  - Qwen/Qwen3.5-27B-FP8         (Tier-2 multi-image chart/form/hard-table reads; needs an 80GB+ GPU)
+  - Qwen/Qwen3.5-27B-FP8         (the larger model: multi-image chart/form/hard-table reads; needs an 80GB+ GPU)
 
 Safety guardrail: refuses manifests larger than `--max-calls` (default 300) so an exploratory
 pilot can never accidentally burn credits on a full 4,000-page sweep.

@@ -108,8 +108,8 @@ HEADLINE = ("text", "tables", "layout")
 
 
 def _scores(counts: dict[str, list[int]]) -> dict:
-    """Pass rates (percent) per family from `{family: [passed, tests]}`, and the headline: the mean of the headline
-    families present, OPB's rule."""
+    """Pass rates (percent) per category from `{category: [passed, tests]}`, and the overall score (key "headline"):
+    the mean of the text, tables and layout categories present, OPB's rule."""
     fam = {f: p / n for f, (p, n) in counts.items() if n}
     head = [fam[f] for f in HEADLINE if f in fam]
     return {
@@ -120,9 +120,10 @@ def _scores(counts: dict[str, list[int]]) -> dict:
 
 
 def report(run_dir: Path, dataset: Path, ids_path: Path, seen_path: Path, out: Path) -> None:
-    """Our graded verdicts and OPB's published verdicts (`results.parquet`) on the same pages, sliced alike:
-    all pages, pages from sources this pipeline was developed or validated on (`SEEN`) and the rest, PDF and image
-    inputs, each suite, and a few tags. The format family is reported beside the headline, as OPB does."""
+    """Our graded verdicts and OPB's published verdicts (`results.parquet`) on the same pages, grouped the same way:
+    all pages, known sources (document sets this pipeline was built or checked on, listed in SEEN.json) and new
+    sources (the rest), PDF and image inputs, each suite, and a few tags. The format category is reported beside
+    the overall score, as OPB does."""
     import pyarrow.parquet as pq
 
     family = _family_of()

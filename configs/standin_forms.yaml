@@ -1,4 +1,4 @@
-# Stand-in readings with the form repairs that passed on the development part (docs/results, forms fix):
+# OCRia-1's published readings with the form repairs that passed on the tuning pages (docs/results, forms fix):
 # looped reads fall back to the PDF text layer, values typed one glyph per box are written as one string, and
 # check-box states come from the tick marks typed on the page. The repairs act only on pages with an overlay
 # (text a fill tool typed on top of the finished page); every other page writes back unchanged.

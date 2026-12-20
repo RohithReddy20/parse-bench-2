@@ -56,8 +56,9 @@ REVISION = "c7afc687911ff903eb36ca2daa450008629679f1"  # 2026-11-26; gold and pa
 SCORERS = ("1.8.0", "1.10.0")
 DEFAULT_SCORER = "1.8.0"
 OPB_SIDE = Path(__file__).with_name("opb_side.py")
-# Suites drawn from benchmarks this pipeline was developed on (ParseBench 2) or checked against (olmOCR-bench,
-# RealDocBench): reported apart from the others, which are the clean outside read.
+# Known sources: suites drawn from benchmarks this pipeline was built on (ParseBench 2) or checked against
+# (olmOCR-bench, RealDocBench). Scores on them run high, like an exam you've already seen, so they are reported
+# apart from the new sources (every other suite), which are the honest test.
 SEEN_SUITES = ("parsebench_docs", "olmo_*", "realdoc_*")
 # ocria_grounding's item types (its layout.py `TYPE`) onto OPB's block labels, as OPB's own OCRia-1 adapter maps
 # them (omni_parse_bench/harness/providers/ocria_1.py, `LABELS`, v1.10.0), plus PP-DocLayoutV3's `Chart`, which
@@ -228,7 +229,8 @@ class PlanningClient:
 
 def stub_output(call: ModelCall) -> dict[str, Any]:
     """A neutral answer of the right shape for any call the pipeline makes: a short text block, no detections, no
-    attention, an empty Tier-2 read. Used to look ahead past calls not yet run, and by `smoke`; never for a score."""
+    attention, an empty read by the larger model (Qwen). Used to look ahead past calls not yet run, and by `smoke`;
+    never for a score."""
     p = call.prompt_id
     if p.startswith("chandra"):
         return {"answer": '<div data-label="Text" data-bbox="80 80 920 140"><p>stub</p></div>', "finish_reason": "stop"}
@@ -334,10 +336,11 @@ def cmd_fetch(args: argparse.Namespace) -> int:
 
 def cmd_plan(args: argparse.Namespace) -> int:
     """The calls the next GPU pass needs. The pipeline asks for a call only once the answers it depends on exist
-    (Chandra first; then OCRia-1, the detectors; then attention and Tier-2; then Tier-2 retries and samples), so a
-    run is plan -> answer -> plan again until nothing is pending. `--blobs` writes the manifests a GPU session
-    reads; without it nothing is written. The look-ahead parses each page again with stub answers in place of
-    missing ones, to count the later passes' calls that depend only on the page image (exact) and the rest."""
+    (Chandra first; then OCRia-1, the detectors; then attention and the larger model, Qwen; then its retries and
+    samples), so a run is plan -> answer -> plan again until nothing is pending. `--blobs` writes the manifests
+    a GPU session reads; without it nothing is written. The look-ahead parses each page again with stub answers in
+    place of missing ones, to count the later passes' calls that depend only on the page image (exact) and the
+    rest."""
     base = run_dir(args.name)
     rows = _selection(args)
     mdir = base / "manifest"
@@ -495,16 +498,22 @@ def cmd_grade(args: argparse.Namespace, smoke: bool = False) -> int:
 BASELINES = ("chandra-ocr-2", "dots.mocr", "MinerU2.5-Pro", "LlamaParse", "Reducto")
 README_ONLY = {"OCRia-1 (+ vendor grounding, Docling Heron)": {"headline": 87.1, "text": 82.7, "tables": 84.9,
                                                                "layout": 93.8}}  # fmt: skip
+# Printed names for the report's groups of pages and its overall-score column; the report's keys stay as they are.
+GROUP_NAMES = {"all": "all pages", "unseen_sources": "new sources", "seen_sources": "known sources",
+               "input_pdf": "PDF pages", "input_png": "PNG pages"}  # fmt: skip
+COLUMN_NAMES = {"headline": "overall"}
 
 
 def print_report(rep: dict, version: str) -> None:
     fams = ("headline", "text", "tables", "layout", "format")
     note = "" if version == "1.8.0" else "  (published rows are 1.7.0/1.8.0 verdicts: not the same scorer)"
-    print(f"\nsame pages, OPB {version} for ours{note}")
+    print(f"\nsame pages, OPB {version} for ours{note}\n"
+          "New sources: document sets never used while building the parser, the honest test. Known sources score "
+          "high, like an exam you've already seen.")  # fmt: skip
     for sl in ("all", "unseen_sources", "seen_sources", "input_pdf", "input_png"):
         if sl not in rep["ours"]:
             continue
-        print(f"\n[{sl}]  {'system':34s}" + "".join(f"{f:>9s}" for f in fams))
+        print(f"\n[{GROUP_NAMES[sl]}]  {'system':34s}" + "".join(f"{COLUMN_NAMES.get(f, f):>9s}" for f in fams))
         rows = [("docparse (this run)", rep["ours"][sl])]
         rows += [(s, rep["published"][s][sl]) for s in BASELINES if sl in rep["published"].get(s, {})]
         for name, sc in rows:
@@ -514,7 +523,7 @@ def print_report(rep: dict, version: str) -> None:
     if "all" in rep["ours"] and rep["ours"]["all"]["tests"].get("text", 0) >= 16000:
         for name, sc in README_ONLY.items():
             print(f"      {name[:34]:34s}" + "".join(f"{sc[f]:9.2f}" if f in sc else f"{'-':>9s}" for f in fams))
-    print("\nper suite (ours / chandra-ocr-2 headline):")
+    print("\nper suite, overall score (ours / chandra-ocr-2):")
     for sl in sorted(k for k in rep["ours"] if k.startswith("suite:")):
         ch = rep["published"].get("chandra-ocr-2", {}).get(sl, {}).get("headline")
         ours = rep["ours"][sl]["headline"]

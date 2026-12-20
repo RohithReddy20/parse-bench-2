@@ -144,7 +144,7 @@ class Gpu:
     cu_h: float  # Colab compute units per hour (0 on CloudRift)
     chandra_s: float
     ocria_s: float
-    qwen_s: float  # one Qwen3.8-27B-FP8 Tier-2 read at full concurrency (0: the card cannot serve it)
+    qwen_s: float  # one read by the larger model (Qwen3.8-27B-FP8) at full concurrency (0: the card cannot serve it)
     workers: int  # plan and write workers the host's CPUs and RAM allow (the host computes the real number)
     setup_min: float  # assign or rent to environments ready
     basis: str
@@ -1391,7 +1391,7 @@ def main(argv: list[str] | None = None) -> int:
 
     counts = selection_counts(args.sample, args.all)
     print(f"OmniParseBench {opb.REVISION[:7]}, {args.config}: {counts['pages']} pages ({counts['pdf']} PDF, "
-          f"{counts['png']} PNG), {counts['blocks']} with layout tests, {counts['seen']} from seen "
+          f"{counts['png']} PNG), {counts['blocks']} with layout tests, {counts['seen']} from known "
           "sources")  # fmt: skip
     plan_json = opb.run_dir(args.name) / "plan.json"
     if plan_json.exists():

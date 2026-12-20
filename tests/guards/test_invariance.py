@@ -1,7 +1,8 @@
 """Rename invariance and isolation (design §8.4), on real benchmark pages replayed from the cache.
 
 The parser must give the same output for the same bytes under any file name, and a page parsed alone must
-equal the same page parsed inside a larger run. Both need the stand-in readings (python -m evalkit standin).
+equal the same page parsed inside a larger run. Both need OCRia-1's published readings imported
+(python -m evalkit standin).
 """
 
 import json
@@ -44,7 +45,7 @@ def _record(path, config, cache, example_id="x/y"):
     try:
         doc = parse(path.read_bytes(), config, ReplayClient(cache)).document
     except CacheMiss:
-        pytest.skip("stand-in readings not imported (python -m evalkit standin)")
+        pytest.skip("OCRia-1's published readings not imported (python -m evalkit standin)")
     return json.dumps(result_record(example_id, "p", doc), ensure_ascii=False, sort_keys=True)
 
 
@@ -69,7 +70,7 @@ def test_isolation(gt_dir, config, sample, tmp_path):
     for example_id in twenty:
         one = run_pipeline(config, "p", alone, gt_dir, cache_root, [example_id], workers=1)
         if one.errors and "CacheMiss" in one.errors[0][1]:
-            pytest.skip("stand-in readings not imported (python -m evalkit standin)")
+            pytest.skip("OCRia-1's published readings not imported (python -m evalkit standin)")
         assert one.written == 1, one.errors
     summary = run_pipeline(config, "p", together, gt_dir, cache_root, everything, workers=4)
     assert summary.errors == [] and summary.written == len(everything)

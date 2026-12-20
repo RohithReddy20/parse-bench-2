@@ -1,4 +1,4 @@
-# Stand-in readings with the chart corrections that passed on the development part (docs/results, charts fix):
+# OCRia-1's published readings with the chart corrections that passed on the tuning pages (docs/results, charts fix):
 # chart values measured from the PDF's vector bars, lines and markers against the tick-label axes, bars placed
 # by their printed category labels when they do not fall into one slot per row, and small multiples read
 # against their own axis.

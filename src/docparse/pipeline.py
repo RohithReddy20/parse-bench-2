@@ -6,9 +6,10 @@ A pure function of (bytes, config, cache): model answers come from the client, w
     S0 render -> S2 OCRia-1 page read (one cached call per page) -> S3 answer parsed into the IR
     -> S4 correctors, each behind its options (layout_options, text_options, format_options) -> writers
 
-With `tier2_charts`, Chandra pages that show a chart are read once more by Qwen3.5 (Tier-2) before S4 (once per
-chart when `per_chart_crops` finds several large ones); with `tier2_forms`, Chandra form pages without a Tier-2 chart
-read have their draft refined by it the same way; with `tier2_tables`, cut-off or low-recall table pages are re-read
+With `tier2_charts`, Chandra pages that show a chart are read once more by the second, larger model (Qwen3.5 or
+Qwen3.8, the config's `model`; the code calls it Tier-2) before S4 (once per chart when `per_chart_crops` finds
+several large ones); with `tier2_forms`, Chandra form pages without a larger-model chart read have their draft
+refined by it the same way; with `tier2_tables`, cut-off or low-recall table pages are re-read
 by it in overlapping horizontal strips.
 """
 
@@ -46,7 +47,7 @@ _CHECKBOX = re.compile(r"\[[ xX]\]|<input\b")
 _BLANK_MARK = re.compile(r"\[[ \t]*_{2,}[ \t]*\]")
 CHART_PAD = 0.06  # share of the page width / height added around the chart boxes before cropping
 CHART_CROP_SHARE = (0.03, 0.92)  # a crop is sent only when the padded box covers this share of the page
-DUPLICATE_SHARE = 0.35  # token overlap that makes a Tier-2 table a repeat of a table Chandra already read
+DUPLICATE_SHARE = 0.35  # token overlap that makes a larger-model table a repeat of a table Chandra already read
 CHART_DUP_IOU, CHART_DUP_INNER = 0.50, 0.80  # chart boxes this alike (IoU, or share of the smaller inside) repeat
 CHART_ROW_BAND = 120  # page pixels: chart boxes whose tops share a band are read left to right
 
@@ -275,7 +276,7 @@ def _union_share(rp: RenderedPage, boxes: list[tuple[float, ...]]) -> float:
 
 
 def _chart_sampling(opts: dict) -> dict:
-    """Sampling of a Tier-2 chart read (TIER2_CHART_OPTIONS); a thinking read defaults to top_k 20."""
+    """Sampling of a larger-model chart read (TIER2_CHART_OPTIONS); a thinking read defaults to top_k 20."""
     thinking = bool(opts.get("enable_thinking", False))
     return {
         "enable_thinking": thinking,
@@ -300,7 +301,8 @@ def _tier2_chart_call(
     opts: dict,
     model: ModelRef | None = None,
 ) -> tuple[ModelCall, dict[str, bytes]]:
-    """Tier-2 chart read: the page, a zoomed crop of its charts, their vector hint, and the draft tables to verify."""
+    """Larger-model chart read: the page, a zoomed crop of its charts, their vector hint, and the draft tables to
+    verify."""
     from docparse.models.adapters import qwen_tier2
     from docparse.models.adapters.vlm_specialists import _CHART_ALT
 
@@ -331,8 +333,9 @@ def _tier2_single_chart_call(
     opts: dict,
     model: ModelRef,
 ) -> tuple[ModelCall, dict[str, bytes]]:
-    """Tier-2 read of one chart `box` (page pixels): the page for context, the chart's zoomed crop (the exact box when
-    the padded one covers too little or too much of the page), its vector hint, and the page's draft tables."""
+    """Larger-model read of one chart `box` (page pixels): the page for context, the chart's zoomed crop (the exact
+    box when the padded one covers too little or too much of the page), its vector hint, and the page's draft
+    tables."""
     from docparse.models.adapters import qwen_tier2
 
     crop, box_pt = _chart_crop(rp, [box])
@@ -356,8 +359,9 @@ def _tier2_markdown(
     chart_figure: bool,
     drop_furniture: bool,
 ) -> str | None:
-    """The page with the Tier-2 chart tables: in Chandra's chart `Figure` blocks, or (for charts only PP-DocLayoutV3
-    saw) appended with their titles, minus the tables Chandra already read. None when the answer changes nothing."""
+    """The page with the larger model's chart tables: in Chandra's chart `Figure` blocks, or (for charts only
+    PP-DocLayoutV3 saw) appended with their titles, minus the tables Chandra already read. None when the answer
+    changes nothing."""
     from docparse.models.adapters import vlm_specialists
 
     tables = _TABLE.findall(answer)
@@ -486,7 +490,7 @@ def _drop_chandra_furniture(raw_chandra: str, candidate_md: str, edges: bool = F
 def _run_tier2_tables(
     markdown: str, rp: RenderedPage, truncated: bool, config: Config, client: ModelClient, meta: dict
 ) -> tuple[str, list[ModelResult], list[str]]:
-    """`(markdown, results used, pending keys)` after the Tier-2 strip re-read of a dense table page.
+    """`(markdown, results used, pending keys)` after the larger model's strip re-read of a dense table page.
 
     A tabular page without math is re-read as `n_strips` overlapping horizontal strips when its read was cut off
     (`truncated`) or, on a healthy text layer, holds under `min_recall_trigger` of the PDF's words. The stitched copy
@@ -589,7 +593,7 @@ def _run_tier2_forms(
     client: ModelClient,
     meta: dict,
 ) -> tuple[str, list[ModelResult], list[str]]:
-    """`(markdown, results used, pending keys)` after the Tier-2 form step on a form page: the draft is verified
+    """`(markdown, results used, pending keys)` after the larger model's form step on a form page: the draft is verified
     (`form-refine`) or rewritten as `caption: value` lines (`prompt: kv`) against the page image. The answer replaces
     the draft only when it keeps the draft's words and data tables; a thinking read that fails falls back to a
     plain one (`fallback_plain`). `raw_chandra` is "" when the draft comes from another reader."""
@@ -867,8 +871,9 @@ def parse(pdf_bytes: bytes, config: Config, client: ModelClient) -> ParseResult:
                 if verdict or (verdict is None and prefer_alternative(ch_read.markdown, sec_md_cached, rp, sel_opts)):
                     ch_ok = False
                     selected_alt = True
-        # where the two readings were compared and their tables disagree, a visual arbiter looks at the page
-        # (`select_options.arbiter`, fixes/arbiter.py); pages the Tier-2 form step rewrites are left to it
+        # where the two readings were compared and their tables disagree, an arbiter (a model that picks between two
+        # readings) looks at the page (`select_options.arbiter`, fixes/arbiter.py); pages the larger model's form
+        # step rewrites are left to that step
         arb_opts = config.select_options.get("arbiter")
         arb_used: list[ModelResult] = []  # the arbiter's calls are part of the page's cost whichever reading wins
         if (
@@ -1075,8 +1080,8 @@ def parse(pdf_bytes: bytes, config: Config, client: ModelClient) -> ParseResult:
                         markdown = t2_markdown
                         used += [r for r, _ in t2_good] + voted
                         tier2_chart_used = True
-            # Tier-2 forms, then tables (or tables first with `before_forms`); a page already escalated to Tier-2
-            # (a form page, or a table re-read that was kept) is never escalated twice
+            # larger-model forms, then tables (or tables first with `before_forms`); a page already sent to the
+            # larger model (a form page, or a table re-read that was kept) is never sent twice
             t2_wait: list[str] = []
             for step in ("tables", "forms") if config.tier2_table_options.get("before_forms") else ("forms", "tables"):
                 if tier2_tried or t2_wait:
@@ -1165,7 +1170,7 @@ def parse(pdf_bytes: bytes, config: Config, client: ModelClient) -> ParseResult:
                 markdown = _drop_chandra_furniture(ch_read.raw_answer, markdown, edges=True)
             if picture_md:
                 markdown = f"{markdown}\n\n{picture_md}"
-            # Run Tier-2 strip recovery BEFORE plain-text fallback so a cut-off table keeps HTML structure
+            # Run the larger model's strip recovery BEFORE plain-text fallback so a cut-off table keeps HTML structure
             t_used, t_wait = [], []
             raw_ch = ch_read.raw_answer if ch_read is not None else ""
             if not routed_form and not selected_alt:
@@ -1260,7 +1265,7 @@ def parse(pdf_bytes: bytes, config: Config, client: ModelClient) -> ParseResult:
         elif config.layout == "ground" and read is not None:
             from docparse.fixes.layout import ground
 
-            # OCRia-1's grounding reads the raw answer; published stand-ins only have the scored markdown
+            # OCRia-1's grounding reads the raw answer; published outputs (no model run) only have the scored markdown
             page.layout = ground(read.raw_answer or read.markdown, rp, heron.read_detections(detections), attention)
         chandra_regions = None
         chandra_texts = None

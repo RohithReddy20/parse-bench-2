@@ -1,4 +1,5 @@
-"""Paired comparison of two runs (design §8.3): the gain per dimension and the probability that it is real.
+"""Compare two runs on the same pages scored before and after (design §8.3): the gain per dimension and the chance
+that it is real.
 
 Pages are resampled by source document (the split's group key), since pages of one document move together.
 """
@@ -16,7 +17,8 @@ from evalkit.splits import fold_of, group_key
 def paired_bootstrap(
     base: list[CaseRow], new: list[CaseRow], dimension: str, fold: str = "dev", samples: int = 2000, seed: int = 7
 ) -> dict[str, float]:
-    """Gain of `new` over `base` on one dimension (0-100 points) and P(gain > 0) under a document bootstrap."""
+    """Gain of `new` over `base` on one dimension (0-100 points), and the chance the gain is above zero when source
+    documents are drawn again at random (a bootstrap). `low` and `high` give the likely range."""
     weights = slot_weights()
     a = {(c.example_id, c.metric): c.score or 0.0 for c in base if c.counted}
     b = {(c.example_id, c.metric): c.score or 0.0 for c in new if c.counted}

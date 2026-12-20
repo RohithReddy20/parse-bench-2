@@ -1,4 +1,5 @@
-"""Fast 150-page stratified multi-benchmark pilot slice across olmOCR-bench, RealDocBench, and ParseBench 2.
+"""A fast 150-page test set of hard pages from olmOCR-bench, RealDocBench and ParseBench 2, a fixed number from
+each group of pages.
 
 Every new perception upgrade (cropped high-res reading, scan restoration, 2nd model routing, vector-hinted
 chart VLM) is tested here FIRST (~30s CPU / ~$0.30 Modal or $0 Colab) before ever touching full datasets.
@@ -64,11 +65,11 @@ def _pick_spaced(items: list[Any], n: int) -> list[Any]:
 
 
 def build_pilot() -> dict[str, Any]:
-    """Construct the fixed 150-page stratified multi-benchmark hard slice (PB2 strictly from dev split)."""
+    """Build the fixed 150-page set of hard pages (the ParseBench 2 pages come only from the tuning pages)."""
     olm_data = ob.data_dir()
     olm_fails = _olm_plain_fails()
 
-    # 1. olm_old_scans (30 PDFs): stratified by fail rate among failing old_scans PDFs
+    # 1. olm_old_scans (30 PDFs): evenly spread over fail rate among failing old_scans PDFs
     os_rows = ob.read_jsonl(olm_data / "old_scans.jsonl")
     by_pdf: dict[str, list[int]] = defaultdict(lambda: [0, 0])
     for r in os_rows:
@@ -148,7 +149,7 @@ def build_pilot() -> dict[str, Any]:
     rd_digi = [s for _, s in _pick_spaced(digi_fail, 5)]
     realdoc_hard = sorted(set(rd_scan[:15] + rd_chart[:10] + rd_digi[:5]))
 
-    # 4 & 5. ParseBench 2 (60 cases strictly from dev split, never check)
+    # 4 & 5. ParseBench 2 (60 cases, only from the tuning pages, never the held-back pages)
     split_raw = json.loads(SPLIT_FILE.read_text(encoding="utf-8"))
     split = split_raw["folds"] if "folds" in split_raw else split_raw
     ps_files = sorted((paths.data_root() / "pagestats").glob("*.json"))
@@ -419,7 +420,7 @@ def _print_summary(s: dict[str, Any]) -> None:
         v = s["realdoc"][k]
         ex, ls, nf = v["values found"], v["values found, loose"], v["fields"]
         print(f"    {k:24s}: exact={ex:6.2f}%  loose={ls:6.2f}%  (fields={nf})")
-    print("  [ParseBench 2 60 hard dev pages]")
+    print("  [ParseBench 2 60 hard tuning pages]")
     for k, v in sorted(s["pb2"].items()):
         print(f"    {k:24s}: {v['mean']:6.2f}  (n={v['n']})")
 
@@ -428,7 +429,7 @@ def cmd_compare(name_a: str, name_b: str) -> int:
     sa = json.loads((PILOT_RUNS / name_a / "summary.json").read_text(encoding="utf-8"))
     sb = json.loads((PILOT_RUNS / name_b / "summary.json").read_text(encoding="utf-8"))
     print(f"\n=== PILOT-150 COMPARISON: {name_a} -> {name_b} ===")
-    print(f"{'Metric':34s} {name_a:>12s} {name_b:>12s} {'Delta':>9s}")
+    print(f"{'Metric':34s} {name_a:>12s} {name_b:>12s} {'Change':>9s}")
     print("-" * 71)
     for k in sorted(set(sa["olmocr"]) | set(sb["olmocr"])):
         a, b = sa["olmocr"].get(k, {}).get("pct", 0.0), sb["olmocr"].get(k, {}).get("pct", 0.0)

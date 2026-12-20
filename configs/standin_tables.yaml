@@ -1,4 +1,4 @@
-# Stand-in readings with the table corrections that passed on the development part (docs/results, tables fix):
+# OCRia-1's published readings with the table corrections that passed on the tuning pages (docs/results, tables fix):
 # rows narrower than their table get empty cells so their cells sit in the columns their PDF words lie in, and
 # rows written with a stray empty cell have their empty cells laid out again; tables cut off by the token limit are
 # completed from the text layer; one table read as two side by side is merged back; a group header ending a short

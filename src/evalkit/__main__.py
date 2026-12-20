@@ -24,7 +24,7 @@ def _cmd_fetch(args: argparse.Namespace) -> int:
 def print_scores(score, baseline: dict[str, float] | None, baseline_name: str = "board") -> None:
     names = ["overall", *score.dimensions]
     ours = {"overall": score.overall, **score.dimensions}
-    print(f"{'':12}{'ours':>8}" + (f"{baseline_name:>9}{'delta':>8}" if baseline else ""))
+    print(f"{'':12}{'ours':>8}" + (f"{baseline_name:>9}{'change':>8}" if baseline else ""))
     for name in names:
         line = f"{name:12}{ours[name]:8.2f}"
         if baseline and name in baseline:
@@ -155,7 +155,7 @@ def _cmd_score(args: argparse.Namespace) -> int:
     from evalkit.compare import compare_runs
 
     out = compare_runs(ledger, args.run_id, args.baseline, ids)
-    print(f"{'dimension':12}{'ours':>8}{'baseline':>10}{'delta':>8}   (the same {len(ids)} pages in both runs)")
+    print(f"{'dimension':12}{'ours':>8}{'baseline':>10}{'change':>8}   (the same {len(ids)} pages in both runs)")
     for dim, v in out["dimensions"].items():
         print(f"{dim:12}{v['ours']:8.2f}{v['baseline']:10.2f}{v['ours'] - v['baseline']:+8.2f}")
     for row in out["slots"]:
@@ -183,7 +183,8 @@ def _cmd_losses(args: argparse.Namespace) -> int:
 
 
 def _cmd_paired(args: argparse.Namespace) -> int:
-    """One line per dimension: the run's score and its paired gain over the base on dev, check and all pages."""
+    """One line per dimension: the run's score and its gain over the base on the same pages, for tuning pages (dev),
+    held-back pages (check) and all pages. P is the chance the gain is real."""
     from evalkit.ledger import Ledger
     from evalkit.losses import dimension_scores
     from evalkit.paired import paired_bootstrap
@@ -235,7 +236,7 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument("--subsets", default="")
     r.add_argument("--set", action="append", default=[], metavar="KEY=VALUE", help="override a config value")
     r.add_argument("--limit", type=int, default=0)
-    r.add_argument("--pilot", action="store_true", help="only the fixed pilot sample of development-part pages")
+    r.add_argument("--pilot", action="store_true", help="only the fixed pilot sample of tuning pages")
     r.add_argument("--workers", type=int, default=8)
     r.add_argument("--plan", action="store_true", help="turn cache misses into a manifest instead of errors")
     r.set_defaults(func=_cmd_run)
@@ -250,10 +251,18 @@ def build_parser() -> argparse.ArgumentParser:
     sc.set_defaults(func=_cmd_score)
     lo = sub.add_parser("losses", help="loss table of a run in the ledger")
     lo.add_argument("--run-id", required=True)
-    lo.add_argument("--fold", choices=["all", "dev", "check"], default="all")
+    lo.add_argument(
+        "--fold",
+        choices=["all", "dev", "check"],
+        default="all",
+        help="which pages: dev = tuning pages, check = held-back pages, all = both",
+    )
     lo.add_argument("--out", default="")
     lo.set_defaults(func=_cmd_losses)
-    pa = sub.add_parser("paired", help="paired bootstrap of a run against a base run, per dimension and fold")
+    pa = sub.add_parser(
+        "paired",
+        help="gain of a run over a base run on the same pages, per dimension, on tuning, held-back and all pages",
+    )
     pa.add_argument("--base", required=True)
     pa.add_argument("--run-id", required=True)
     pa.add_argument("--dimension", required=True, help="comma-separated: text,formatting,tables,charts,layout,forms")
@@ -264,7 +273,9 @@ def build_parser() -> argparse.ArgumentParser:
     pg.add_argument("--metric", required=True, help="forms_v2, table_next, chart_next, text_next, ...")
     pg.add_argument("--limit", type=int, default=15)
     pg.set_defaults(func=_cmd_pages)
-    st = sub.add_parser("standin", help="import OCRia-1's published outputs into the cache as stand-in readings")
+    st = sub.add_parser(
+        "standin", help="import OCRia-1's published outputs into the cache, to use in place of running the model"
+    )
     st.add_argument("--workers", type=int, default=8)
     st.set_defaults(func=_cmd_standin)
     return parser

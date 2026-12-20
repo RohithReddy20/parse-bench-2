@@ -1,4 +1,4 @@
-"""Run Frontier Pilot-175 Tier-2 evaluations on Modal (H100 80GB / RTX-PRO-6000 / A100-80GB)
+"""Run Frontier Pilot-175 larger-model (Qwen) evaluations on Modal (H100 80GB / RTX-PRO-6000 / A100-80GB)
 using the prebuilt vllm/vllm-openai image + persistent hf-cache and docparse-manifests volumes.
 
 Usage:

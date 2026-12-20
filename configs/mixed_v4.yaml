@@ -10,11 +10,11 @@
 # Merge fixes (docs/results/2026-11-28-mixed-v4.md):
 # - `draft_format`: the chart model's draft tables carry the PDF-drawn underlines as in fable_v4's request, so
 #   fable_v4's measured chart reads are the ones replayed (the page itself keeps `underline_missing`).
-# - Tier-2 forms run before Tier-2 tables, and a page the wide form trigger fires on is not routed by table
+# - The larger model reads forms before tables, and a page the wide form trigger fires on is not routed by table
 #   geometry (`wide_blocks_geo`); tables-first and the strict trigger ask for model calls neither parent made.
 # - `clear_grid_blanks`: blank-field markers the form rewrite writes into a data grid's empty cells are removed.
-# - `merge_strict` off (dev tables +0.20, insurance +0.34, dense -0.07); frontier_v3's `all_crops` guard off
-#   (no page changed on dev).
+# - `merge_strict` off (tuning pages: tables +0.20, insurance +0.34, dense -0.07); frontier_v3's `all_crops`
+#   guard off (no tuning page changed).
 reader: chandra_hybrid
 strip_furniture: false
 verify_pdf: true

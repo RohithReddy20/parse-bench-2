@@ -131,7 +131,7 @@ def vlm_chat_executor(
     transport: httpx.BaseTransport | None = None,
 ) -> Callable[[ModelCall, dict[str, bytes]], dict[str, Any]]:
     """Any image(s)-plus-text call on a vLLM OpenAI endpoint, as `serve/modal_vlm.py` sends it (Chandra-OCR-2,
-    the Qwen Tier-2 reads): `inputs[:n_images]` are PNGs, an optional `inputs[n_images]` is the UTF-8 user text,
+    the larger-model Qwen reads): `inputs[:n_images]` are PNGs, an optional `inputs[n_images]` is the UTF-8 user text,
     and the sampling settings come from the call's params. On HTTP 400 the images shrink to 0.7 and the output
     budget halves, twice at most. Kept here, not imported from modal_vlm, so a plain GPU host needs no `modal`."""
     client = httpx.Client(base_url=base_url.rstrip("/"), timeout=timeout, transport=transport)

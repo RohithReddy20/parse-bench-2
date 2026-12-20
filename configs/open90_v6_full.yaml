@@ -1,11 +1,12 @@
-# open90_v6_full (2026-12-02): open90_v6 plus the three additions that need GPU calls. Scored on dev only: overall
-#   +0.17 over open90_v6 (95% interval +0.03 to +0.33), while each addition by itself is inside its interval
-#   (jury +0.05, table arbiter +0.07, chart arbiter +0.05). Not scored on check: 158 table-arbiter calls of
-#   check-only pages were not run (docs/results/2026-12-02-open90-v6-colab-results.md).
+# open90_v6_full (2026-12-02): open90_v6 plus the three additions that need GPU calls. Scored on the tuning pages
+#   only: overall +0.17 over open90_v6 (likely range +0.03 to +0.33), while no addition is a clear gain by itself
+#   (jury +0.05, table arbiter +0.07, chart arbiter +0.05). Not scored on the held-back pages: 158 table-arbiter
+#   calls on held-back pages were not run (docs/results/2026-12-02-open90-v6-colab-results.md).
 # - select_options.jury: the scan jury of configs/open90_v6_jury.yaml. On a page without a usable text layer and
 #   without a table, OCRia-1's reading replaces Chandra's only when both LightOnOCR-3-4B and dots.mocr resemble it
 #   more (fixes/jury.py; docs/results/2026-12-02-open90-v6-merge-and-jury.md).
-# - select_options.arbiter: where the two readings were compared and at least a quarter of their table cells
+# - select_options.arbiter (a model that picks between two readings): where the two readings were compared and at
+#   least a quarter of their table cells
 #   (and at least 3) differ, Qwen3.8-27B looks at the page and the tables in both orders and picks one; no
 #   unanimous pick keeps the pipeline's choice. Pages the form step rewrites are skipped (fixes/arbiter.py).
 # - tier2_chart_options.arbiter: where a chart's three reads disagree in table structure, Qwen3.8-27B looks at the
@@ -18,8 +19,8 @@
 # 2026-11-30: the benchmark-fit rules were removed from the code (README, "Removed after the audit"); this file
 #   lost `acro_clean`, `extend`, `sign`, `list_marker` and `table_figures` and has not been scored since.
 # mixed_v5: mixed_v4 with the Qwen3.5-122B 3-strip table re-read off (`tier2_tables: false`). With every model call
-#   run (GPU fill-in of 2026-11-29), the re-read lowered dev and check scores (14 pages changed: 9 better without
-#   it, 4 worse) and changed nothing on RealDocBench; olmOCR-bench is +2 table tests without it
+#   run (GPU fill-in of 2026-11-29), the re-read lowered scores on tuning and held-back pages (14 pages changed:
+#   9 better without it, 4 worse) and changed nothing on RealDocBench; olmOCR-bench is +2 table tests without it
 #   (docs/results/2026-11-29-mixed-v5.md). The pipeline no longer needs the 122B model.
 # Everything else is mixed_v4:
 #
@@ -33,11 +34,11 @@
 # Merge fixes (docs/results/2026-11-28-mixed-v4.md):
 # - `draft_format`: the chart model's draft tables carry the PDF-drawn underlines as in fable_v4's request, so
 #   fable_v4's measured chart reads are the ones replayed (the page itself keeps `underline_missing`).
-# - Tier-2 forms run before Tier-2 tables, and a page the wide form trigger fires on is not routed by table
+# - The larger model reads forms before tables, and a page the wide form trigger fires on is not routed by table
 #   geometry (`wide_blocks_geo`); tables-first and the strict trigger ask for model calls neither parent made.
 # - `clear_grid_blanks`: blank-field markers the form rewrite writes into a data grid's empty cells are removed.
-# - `merge_strict` off (dev tables +0.20, insurance +0.34, dense -0.07); frontier_v3's `all_crops` guard off
-#   (no page changed on dev).
+# - `merge_strict` off (tuning pages: tables +0.20, insurance +0.34, dense -0.07); frontier_v3's `all_crops`
+#   guard off (no tuning page changed).
 reader: chandra_hybrid
 strip_furniture: false
 verify_pdf: true

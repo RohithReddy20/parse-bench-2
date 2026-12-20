@@ -5,8 +5,8 @@ Runs 3 orthogonal frontier open-weight models sequentially with clean vLLM teard
   2. infly/Infinity-Parser2-Pro (35B-A3B MoE, FP8 on H100): official `doc2md` on all 175 pages
   3. Qwen/Qwen3.5-27B-FP8 (dense 27B FP8, reasoning):
        - 40 chart pages (full page + zoomed Figure crop + PDF vector measurements + thinking)
-       - 40 form pages (25 PB2 dev forms + 15 RealDoc scanned forms + thinking)
-       - 60 hard pages (30 olmOCR old_scans + 30 PB2 dev hard tables/text)
+       - 40 form pages (25 PB2 forms from the tuning pages + 15 RealDoc scanned forms + thinking)
+       - 60 hard pages (30 olmOCR old_scans + 30 PB2 hard tables/text from the tuning pages)
 
 All outputs are flushed incrementally to `/content/out/*.jsonl` and bundled into `/content/frontier_results.tar.gz`.
 """
@@ -532,7 +532,7 @@ def main() -> int:
             )
         )
 
-    # ── Stage 3: Frontier Reasoning Tier-2 (Qwen3.5-27B AWQ-4bit on L4/A100, with 30B-A3B fallback) ──
+    # ── Stage 3: the larger reasoning model (Qwen3.5-27B AWQ-4bit on L4/A100, with 30B-A3B fallback) ──
     if not only or "qwen35" in only or "qwen35_l4" in only:
         q_mt = 12288 if gpu_mem >= 70000 else (8192 if gpu_mem >= 32000 else 4096)
         reqs_qwen: list[dict[str, Any]] = []
@@ -559,7 +559,7 @@ def main() -> int:
                     "enable_thinking": True,
                 }
             )
-        # 3b. 40 Form pages (25 PB2 dev forms + 15 RealDoc scanned forms + thinking!)
+        # 3b. 40 Form pages (25 PB2 tuning-page forms + 15 RealDoc scanned forms + thinking!)
         for r in records:
             if not r["is_form"]:
                 continue
@@ -576,7 +576,7 @@ def main() -> int:
                     "enable_thinking": True,
                 }
             )
-        # 3c. 60 Hard pages (30 olmOCR old_scans + 30 PB2 dev hard tables/text)
+        # 3c. 60 Hard pages (30 olmOCR old_scans + 30 PB2 tuning-page hard tables/text)
         for r in records:
             if not r["is_hard"]:
                 continue

@@ -182,7 +182,8 @@ def slot_weights() -> dict[tuple[str, str], tuple[str, float]]:
 
 
 def dimension_scores(cases: list[CaseRow], fold: str = "all") -> dict[str, float]:
-    """Dimension scores (0-100) rebuilt from case rows, optionally for one fold of the split."""
+    """Dimension scores (0-100) rebuilt from case rows, optionally for tuning pages only ("dev") or held-back pages
+    only ("check")."""
     sums: dict[tuple[str, str], list[float]] = defaultdict(list)
     for c in cases:
         if c.counted and (fold == "all" or fold_of(c.example_id) == fold):

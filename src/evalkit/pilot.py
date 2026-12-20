@@ -1,4 +1,4 @@
-"""The pilot sample: a few development-part pages from every subset, fixed by a seed."""
+"""The pilot sample: a few tuning pages from every subset, fixed by a seed."""
 
 from __future__ import annotations
 

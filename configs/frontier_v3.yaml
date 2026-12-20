@@ -1,8 +1,8 @@
-# hybrid_v2 + Tier-2 frontier chart reading: pages with a chart (a Chandra chart Figure, or a PP-DocLayoutV3
+# hybrid_v2 + chart reading by a second, larger model: pages with a chart (a Chandra chart Figure, or a PP-DocLayoutV3
 # "chart" box) are read once more by Qwen/Qwen3.5-122B-A10B-FP8 (zoomed chart crop, PDF vector hint, draft tables),
 # and its chart tables replace the OCRia-1 chart fusion. 2-6 distinct PP-DocLayoutV3 chart boxes covering >= 32% of
-# the page are read one zoomed crop each. An unusable Tier-2 answer leaves the hybrid_v2 page.
-# Form pages (no math; a Chandra Form block, >= 4 checkboxes or >= 3 AcroForm widgets) without a Tier-2 chart read
+# the page are read one zoomed crop each. An unusable answer from it leaves the hybrid_v2 page.
+# Form pages (no math; a Chandra Form block, >= 4 checkboxes or >= 3 AcroForm widgets) without a larger-model chart read
 # send Chandra's draft to Qwen/Qwen3.5-27B-FP8 for checkbox / comb-field correction; the refined copy is kept only
 # when it keeps >= 93% of the draft's words, and the PDF-grounded form repairs still run after it.
 # Tabular pages (no math) whose read hit the token limit, or recalls < 78% of a healthy PDF text layer, are re-read

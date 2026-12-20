@@ -1,11 +1,12 @@
-"""Visual arbitration between readings that disagree: a VLM looks at the page and the candidates, in every order.
+"""An arbiter for readings that disagree: a model that looks at the page and picks between the candidate readings,
+shown to it in every order.
 
 Two places in the pipeline end with two or three readings of the same thing and a rule that cannot see the page:
 
 - tables: Chandra-OCR-2 and OCRia-1 read every page; on a page with tables the text layer often cannot say which
   reading's structure is right (a value one column off, a missing row, a header merged differently);
-- charts: three independent Tier-2 reads of a chart are voted cell by cell, but only when they agree on the table's
-  structure; when they do not, the first read stands as it is.
+- charts: three independent reads of a chart by the larger model (Qwen) are voted cell by cell, but only when they
+  agree on the table's structure; when they do not, the first read stands as it is.
 
 Here the page (and a zoomed crop) and the candidates go to Qwen3.8-27B (`models.adapters.qwen_arbiter`). It is asked
 once per cyclic order of the candidates (A/B and B/A for two), and a reading is switched only when every order names
@@ -300,8 +301,8 @@ def table_crop(page: Image.Image, chandra_raw: str) -> Image.Image | None:
 
 
 def call_images(call: _calls.ModelCall, blobs: dict[str, bytes]) -> list[Image.Image]:
-    """The images of an existing image call (its first `n_images` inputs), e.g. a Tier-2 chart read's page and zoomed
-    crop, so the arbiter sees exactly what the readers saw."""
+    """The images of an existing image call (its first `n_images` inputs), e.g. a larger-model chart read's page and
+    zoomed crop, so the arbiter sees exactly what the readers saw."""
     n = int(call.params.get("n_images", 1))
     return [Image.open(io.BytesIO(blobs[h])).convert("RGB") for h in call.inputs[:n]]
 

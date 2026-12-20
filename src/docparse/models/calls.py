@@ -17,7 +17,7 @@ from docparse.core.hashing import canonical_json, sha256_hex
 
 class ModelRef(BaseModel, frozen=True):
     repo: str  # Hugging Face repo id
-    revision: str  # commit sha, or a named stand-in such as "published-497e243f68cd"
+    revision: str  # commit sha, or a name for published outputs such as "published-497e243f68cd"
     dtype: str  # "bf16", "fp16", "fp32", ...
 
 

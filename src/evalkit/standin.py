@@ -1,4 +1,5 @@
-"""Import OCRia-1's published outputs into the model-call cache as stand-in page readings.
+"""Import OCRia-1's published outputs into the model-call cache, as page readings used in place of running the
+model.
 
 Each published page is stored under the key of the call our pipeline makes for the same rendered page, with
 the `PUBLISHED` model ref. The pipeline then runs end to end on all pages with a ReplayClient and no GPU.
@@ -132,9 +133,9 @@ def _juror_pages(record: dict, n_pages: int) -> list[str]:
 
 
 def import_juror(name: str, published_dir: Path, gt_dir: Path, cache: Cache, workers: int = 8) -> StandinReport:
-    """Store the readings another parser published for the benchmark pages as that juror's stand-in calls
-    (`docparse.fixes.jury`, `select_options.jury_standin`), keyed by each page's pixel hash. `published_dir` holds
-    `<subset>.jsonl`."""
+    """Store the readings another parser published for the benchmark pages as that juror's calls, used in place of
+    running it (`docparse.fixes.jury`, `select_options.jury_standin`), keyed by each page's pixel hash.
+    `published_dir` holds `<subset>.jsonl`."""
     from docparse.fixes import jury
 
     report = StandinReport()

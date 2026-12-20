@@ -1,4 +1,4 @@
-"""Unit tests for the Qwen3.5 tier-2 call builders, strip tiling and stitching, and answer reader."""
+"""Unit tests for the larger-model (Qwen) call builders, strip tiling and stitching, and answer reader."""
 
 from __future__ import annotations
 

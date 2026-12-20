@@ -1,9 +1,14 @@
-"""Self-contained Colab A100 runner for the 3 pilot150 perception manifests (354 calls total, $0 Modal).
+"""Self-contained Colab A100 runner for the manifests in `JOBS`: the pilot150 perception experiments
+(`evalkit.pilot_experiments`) and the full Chandra-OCR-2 runs on RealDocBench, olmOCR-bench and ParseBench 2.
+`--only` picks some of them.
 
-Runs sequentially on one A100 GPU with clean vLLM shutdown + VRAM release between models:
+Runs sequentially on one A100 GPU with clean vLLM shutdown + VRAM release between models. The first three jobs
+(354 calls in all, $0 Modal) were:
   1. exp1_ocria_crops     (238 calls) -> llamaindex/OCRia-1 @ dae83aa5
   2. exp2_qwen3vl_charts  ( 51 calls) -> Qwen/Qwen3-VL-8B-Instruct @ 0c351dd0
   3. exp3_olmocr2_scans   ( 65 calls) -> allenai/olmOCR-2-7B-1025 @ 7c6fa161
+Then exp2b_chart_verify (Qwen3-VL-8B), exp4_chandra2_scans and exp4b_chandra2_rest (Chandra-OCR-2), and the three
+full_*_chandra2 runs.
 
 Resumable: skips any call key already present in `<manifest>/results.jsonl`, and flushes every result.
 

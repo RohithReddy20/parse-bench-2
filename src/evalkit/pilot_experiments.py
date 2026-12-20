@@ -1,4 +1,5 @@
-"""Plan and evaluate the 3 genuine perception-upgrade pilots on the fixed 150-page multi-benchmark slice.
+"""Plan and evaluate the perception-upgrade experiments (Exp 1 to Exp 4B) on the fixed 150-page test set
+(`evalkit.pilot150`).
 
 uv run python -m evalkit.pilot_experiments plan
 uv run python -m evalkit.pilot_experiments import --exp exp1_ocria_crops --results /path/to/results.jsonl

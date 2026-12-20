@@ -1,6 +1,6 @@
 # configs/standin_best.yaml plus the chart corrections kept in round two (docs/results/2026-11-25-charts-fix.md).
-# Stand-in readings with every correction that passed the keep rule so far (docs/results): looped-read fallback,
-# layout refinements, table grid repairs, form combs and check boxes, chart values measured from the drawing,
+# OCRia-1's published readings with every correction that passed the keep rule so far (docs/results): looped-read
+# fallback, layout refinements, table grid repairs, form combs and check boxes, chart values measured from the drawing,
 # strikeout, bold and list-marker repairs, and respelling from the text layer.
 page_model:
   repo: llamaindex/OCRia-1

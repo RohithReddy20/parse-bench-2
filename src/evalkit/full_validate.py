@@ -4,6 +4,8 @@ Usage:
     uv run python -m evalkit.full_validate plan --bench realdoc|olmocr|pb2_check|pb2_all
     uv run python -m evalkit.full_validate import --bench realdoc|olmocr|pb2_check|pb2_all --results results.jsonl.gz
     uv run python -m evalkit.full_validate score --bench realdoc|olmocr|pb2_check|pb2_all
+
+`pb2_check` is the ParseBench 2 held-back pages; `pb2_all` is every ParseBench 2 page.
 """
 
 from __future__ import annotations
@@ -237,7 +239,7 @@ def cmd_score(bench: str, workers: int) -> int:
         summary: dict[str, Any] = {}
         print("\n=== FULL REALDOCBENCH (581 docs, 1,356 Qs) — values found (loose) / questions complete (loose) ===")
         header = (
-            f"{'Group':28s} {'Plain':>10s} {'own_best':>10s} {'chandra_v2':>11s} {'hybrid_v2':>11s} {'Δ vs plain':>11s}"
+            f"{'Group':28s} {'Plain':>10s} {'own_best':>10s} {'chandra_v2':>11s} {'hybrid_v2':>11s} {'vs plain':>11s}"
         )
         print(header)
         print("-" * len(header))
@@ -249,7 +251,7 @@ def cmd_score(bench: str, workers: int) -> int:
             hy_l = summary[title]["hybrid_v2"]["values found, loose"]
             print(f"{title:28s} {p_l:10.2f} {ob_l:10.2f} {ch_l:11.2f} {hy_l:11.2f} {hy_l - p_l:+11.2f}")
 
-        # Bootstrap significance: plain vs hybrid_v2
+        # Is the gain real? Draw documents again at random many times (a bootstrap): plain vs hybrid_v2
         per_doc: dict[str, list[int]] = {}
         for ra, rb in zip(rows["plain"], rows["hybrid_v2"], strict=True):
             acc = per_doc.setdefault(ra["doc"], [0, 0, 0])
@@ -257,7 +259,7 @@ def cmd_score(bench: str, workers: int) -> int:
             acc[1] += rb["loose"]
             acc[2] += ra["fields"]
         gain, p_pos = fo.bootstrap_gain([tuple(v) for v in per_doc.values()])
-        print(f"\nBootstrap loose gain (hybrid_v2 vs plain): {gain:+.3f} pts, P(gain > 0) = {p_pos:.4f}")
+        print(f"\nLoose gain of hybrid_v2 over plain: {gain:+.3f} pts, chance it is above zero = {p_pos:.4f}")
         (VAL_DIR / "realdoc_full_summary.json").write_text(
             json.dumps({"groups": summary, "bootstrap_gain": gain, "p_gain": p_pos}, indent=2) + "\n",
             encoding="utf-8",

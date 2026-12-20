@@ -1,4 +1,4 @@
-# Stand-in readings with the text and formatting corrections that passed on the development part
+# OCRia-1's published readings with the text and formatting corrections that passed on the tuning pages
 # (docs/results/2026-11-25-formatting-fix.md, 2026-11-25-text-fix.md): strikes in table cells as <s>, strikes
 # from lines drawn through PDF words, bold the PDF prints in a regular face removed, emphasised list markers as
 # list syntax, and slightly misread words respelled from a trusted text layer.

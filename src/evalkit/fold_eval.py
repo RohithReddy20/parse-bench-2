@@ -1,4 +1,5 @@
-"""Plan and score any config on a ParseBench 2 fold (dev / check / all, or an id list), in its own run folder.
+"""Plan and score any config on ParseBench 2 pages, in its own run folder. `--fold` picks the pages: dev = tuning
+pages, check = held-back pages, all = every page; `--ids` takes an id list instead.
 
     uv run python -m evalkit.fold_eval plan  --config configs/x.yaml --fold dev --name x-dev [--subsets charts,forms]
     uv run python -m evalkit.fold_eval score --config configs/x.yaml --fold dev --name x-dev [--subsets ...]
@@ -177,7 +178,12 @@ def main(argv: list[str] | None = None) -> int:
     for name in ("plan", "score"):
         p = sub.add_parser(name)
         p.add_argument("--config", type=Path, required=True)
-        p.add_argument("--fold", default="check", choices=["dev", "check", "all"])
+        p.add_argument(
+            "--fold",
+            default="check",
+            choices=["dev", "check", "all"],
+            help="dev = tuning pages, check = held-back pages, all = both",
+        )
         p.add_argument("--name", required=True)
         p.add_argument("--subsets", type=lambda s: [x for x in s.split(",") if x])
         p.add_argument("--ids", type=Path)

@@ -1,5 +1,5 @@
-"""Tier-2 frontier reads with Qwen3.5 (27B-FP8 or 122B-A10B-FP8): keyed chart, form and hard-table calls, and
-reading their answers.
+"""Reads by the second, larger model (the code calls it Tier-2): Qwen3.5-27B-FP8, Qwen3.5-122B-A10B-FP8 or
+Qwen3.8-27B-FP8. Keyed chart, form and hard-table calls, and reading their answers.
 
 Request shape: input blobs 0..n-1 are the images (the page, then an optional zoomed crop), each keyed by its pixels;
 the last blob is the UTF-8 user prompt. Sampling and the system prompt live in `params`, so they enter the key too.
@@ -43,7 +43,7 @@ TIER2_MODELS = {"27b": QWEN35_27B_FP8, "122b": QWEN35_122B_A10B_FP8, "q38": QWEN
 
 
 def resolve_tier2_model(spec: str | None) -> ModelRef:
-    """The Tier-2 model a config names: a `TIER2_MODELS` alias or a repo id; Qwen3.5-27B-FP8 when unset."""
+    """The larger model a config names: a `TIER2_MODELS` alias or a repo id; Qwen3.5-27B-FP8 when unset."""
     if not spec:
         return QWEN35_27B_FP8
     for alias, model in TIER2_MODELS.items():

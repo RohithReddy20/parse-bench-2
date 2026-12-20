@@ -1,4 +1,4 @@
-# M0: OCRia-1's published outputs as stand-in page readings, every corrector off.
+# M0: OCRia-1's published outputs used as page readings in place of running the model, every corrector off.
 # Scores from this config must equal the published OCRia-1 baseline (design §5.4, round-trip rule).
 page_model:
   repo: llamaindex/OCRia-1

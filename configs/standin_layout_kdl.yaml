@@ -1,4 +1,4 @@
-# configs/standin_layout.yaml plus the KDL-Frontier-Parser-nano-v2 options that passed on the development part
+# configs/standin_layout.yaml plus the KDL-Frontier-Parser-nano-v2 options that passed on the tuning pages
 # (docs/results/2026-11-25-layout-kdl.md): of two nested layout items, the one no KDL region matches is dropped
 # when KDL matches the other (pictures are never dropped), and KDL regions that overlap no item are added.
 # KDL layout calls are cached for the 535 layout pages only (run locally, $0); on any other page this config

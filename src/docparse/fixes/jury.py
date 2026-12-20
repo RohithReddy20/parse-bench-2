@@ -9,9 +9,10 @@ A juror is asked only when its vote can matter: both readings exist, they differ
 in scope (no healthy text layer; no table in either reading unless `jury_tables`).
 
 `jury_standin: true` is for offline estimates only. Each juror's reading is then the one its authors published
-for the page (stored in the model-call cache by `evalkit.standin.import_juror`, keyed by the page's pixel hash),
-and a juror with no published reading for a page is simply absent. A name that is not in `JURORS` is taken as a
-published pipeline name, so readers without an adapter here can be tried as stand-ins.
+for the page, used in place of running that model (stored in the model-call cache by
+`evalkit.standin.import_juror`, keyed by the page's pixel hash), and a juror with no published reading for a page is
+simply absent. A name that is not in `JURORS` is taken as a published pipeline name, so readers without an adapter
+here can be tried through their published output.
 """
 
 from __future__ import annotations
@@ -35,7 +36,7 @@ PUBLISHED_PROMPT_ID = "juror/page"
 class Juror:
     build: Callable[[Image.Image], tuple[ModelCall, Mapping[str, bytes]]]  # the page image -> its call and blobs
     read: Callable[[ModelResult], tuple[str, bool]]  # a result -> (markdown, usable)
-    standin: str  # the leaderboard pipeline whose published readings can stand in for it offline
+    standin: str  # the leaderboard pipeline whose published readings can replace running it, offline
 
 
 JURORS: dict[str, Juror] = {
@@ -45,7 +46,7 @@ JURORS: dict[str, Juror] = {
 
 
 def published_call(name: str, page_hash: str) -> ModelCall:
-    """The stand-in call of the published pipeline `name` for the page with this pixel hash."""
+    """The call that holds the published pipeline `name`'s reading of the page with this pixel hash."""
     return ModelCall(
         model=ModelRef(repo=f"published/{name}", revision="parsebench-2-results", dtype="na"),
         runtime=PUBLISHED_RUNTIME,
@@ -75,7 +76,7 @@ def _standin_readings(names: list[str], page_hash: str, client: ModelClient) -> 
     cache = getattr(client, "cache", None)
     for name in names:
         call = published_call(JURORS[name].standin if name in JURORS else name, page_hash)
-        if cache is not None:  # looked up directly: a missing stand-in must never become a planned model call
+        if cache is not None:  # looked up directly: a missing published reading must never become a planned model call
             res = cache.get(call.key())
         else:
             try:

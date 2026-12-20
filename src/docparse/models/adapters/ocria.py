@@ -1,8 +1,8 @@
 """OCRia-1 page reads: build the call for a rendered page, and read its result.
 
 Two model refs share the code path. `OWN` is the real model at its pinned revision. `PUBLISHED` holds
-LlamaIndex's published outputs for the same pages, imported as stand-in readings (design §2); its key differs,
-so a stand-in can never be mistaken for, or block, a real answer.
+LlamaIndex's published outputs for the same pages, imported to use in place of running the model (design §2); its
+key differs, so a published output can never be mistaken for, or block, a real answer.
 """
 
 from __future__ import annotations
@@ -63,7 +63,7 @@ def build_page_call(
 @dataclass
 class PageRead:
     markdown: str  # post-processed, as scored
-    raw_answer: str | None  # the model's raw answer; None for published stand-ins
+    raw_answer: str | None  # the model's raw answer; None for published outputs
     layout_page: dict | None  # a ParseBench layout page (PDF points), when the reading carries one
     finish_reason: str | None = None
 

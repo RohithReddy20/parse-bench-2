@@ -1,4 +1,5 @@
-"""Markdown reports from the ledger: run scores per dimension, subset and fold, and the loss table."""
+"""Markdown reports from the ledger: run scores per dimension, per subset, on tuning and held-back pages, and the
+loss table."""
 
 from __future__ import annotations
 
@@ -27,8 +28,8 @@ def scores_markdown(
     if reference:
         lines.append(row(ref_name, reference))
     lines.append(row("This run, all pages", ours))
-    lines.append(row("Development part (80%)", dev))
-    lines.append(row("Check slice (20%)", check))
+    lines.append(row("Tuning pages (80%)", dev))
+    lines.append(row("Held-back pages (20%)", check))
     return "\n".join(lines)
 
 

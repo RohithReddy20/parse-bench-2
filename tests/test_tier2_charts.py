@@ -1,4 +1,4 @@
-"""Tier-2 chart reads, form refinement and table strip re-reads (Qwen3.5) wired into the pipeline, against a
+"""Larger-model (Qwen) chart reads, form refinement and table strip re-reads wired into the pipeline, against a
 scripted model client."""
 
 import io
@@ -250,7 +250,7 @@ def test_a_refined_copy_must_keep_the_drafts_words(drop, taken):
     client = ScriptedClient(FORM_PAGE, form=draft.replace(*FLIP).replace(drop, ""))
     doc = parse(PAGE, FORMS, client).document
     assert len(client.of(FORM)) == 1 and (FLIP[1] in write_document(doc)) is taken
-    if not taken:  # Chandra's page, as if Tier-2 forms were off
+    if not taken:  # Chandra's page, as if larger-model forms were off
         assert doc.pages == parse(PAGE, BASE, ScriptedClient(FORM_PAGE)).document.pages
 
 
@@ -399,7 +399,7 @@ def test_a_low_recall_table_page_takes_the_strips_only_when_they_recover_pdf_wor
     assert ("Item 15" in write_document(doc)) is bool(taken)
     if taken:
         assert doc.pages[0].cost.calls == 4  # Chandra and the three strips
-    else:  # Chandra's page, as if Tier-2 tables were off
+    else:  # Chandra's page, as if larger-model tables were off
         assert doc.pages == parse(STRIPED, BASE, ScriptedClient(page)).document.pages
 
 

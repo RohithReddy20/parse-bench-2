@@ -1,5 +1,6 @@
-"""Visual arbiter calls with Qwen3.8-27B: the page image (and a zoomed crop) and two or three candidate readings of
-the same table or chart; the model names the reading the image supports, or SAME.
+"""Arbiter calls with Qwen3.8-27B (the arbiter is a model that picks between readings): the page image (and a zoomed
+crop) and two or three candidate readings of the same table or chart; the model names the reading the image
+supports, or SAME.
 
 Each request shows the candidates in one order. The caller asks every cyclic order (A/B and B/A for two) and acts
 only when all orders name the same candidate, so a preference for a position never decides anything.

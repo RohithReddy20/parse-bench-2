@@ -62,7 +62,7 @@ FORM_OPTIONS = frozenset(
 CHART_OPTIONS = frozenset(
     {
         "measure",
-        "after_tier2",  # the vector measurements also correct a Tier-2 chart read
+        "after_tier2",  # the vector measurements also correct a larger-model chart read
         "agree",
         "agree_tol",
         "replace_min",
@@ -97,7 +97,8 @@ CHART_OPTIONS = frozenset(
         "wide_ticks",  # densify's axes also read ".2" and "$100B" tick labels (charts_geometry.tick_value)
     }
 )
-# Tier-2 reads with Qwen3.5/3.8 (pipeline.py, models/adapters/qwen_tier2.py); `model` is a `TIER2_MODELS` alias
+# reads by the second, larger model (the code calls it Tier-2): Qwen3.5 or Qwen3.8 (pipeline.py,
+# models/adapters/qwen_tier2.py); `model` is a `TIER2_MODELS` alias
 # ("27b", "122b", "q38") or repo id, Qwen3.5-27B-FP8 when unset
 TIER2_CHART_OPTIONS = frozenset(
     {
@@ -105,10 +106,10 @@ TIER2_CHART_OPTIONS = frozenset(
         "use_ppdoclayout", "pp_chart_score", "per_chart_crops", "per_chart_min_union", "per_chart_max_boxes",
         "hint_max_chars", "hint_max_series", "prompt", "crop_zoom_to", "hint_chars", "fallback_plain", "samples",
         "seed", "draft_format", "all_crops",
-        "arbiter",  # a visual arbiter picks among chart reads that disagree in structure (fixes/arbiter.py)
+        "arbiter",  # a model that picks among chart reads that disagree in structure (fixes/arbiter.py)
     }
 )  # fmt: skip
-# Tier-2 draft-guided form refinement
+# larger-model form refinement, guided by the draft
 TIER2_FORM_OPTIONS = frozenset(
     {
         "model", "enable_thinking", "temperature", "top_p", "top_k", "presence_penalty", "max_tokens",
@@ -117,7 +118,7 @@ TIER2_FORM_OPTIONS = frozenset(
         "any_reader", "wide_blocks_geo", "clear_grid_blanks",
     }
 )  # fmt: skip
-# Tier-2 strip re-read of dense table pages
+# larger-model strip re-read of dense table pages
 TIER2_TABLE_OPTIONS = frozenset(
     {
         "model", "n_strips", "strip_overlap", "max_tokens", "temperature", "top_p", "presence_penalty",
@@ -129,7 +130,7 @@ TIER2_TABLE_OPTIONS = frozenset(
 class Config(BaseModel):
     page_model: ModelRef
     page_runtime: str
-    prompt_sha: str  # sha256 of OCRia-1's prompt.txt ("published" for stand-in readings)
+    prompt_sha: str  # sha256 of OCRia-1's prompt.txt ("published" when its published outputs stand in for it)
     # Primary page reader engine:
     # - "ocria": single-model OCRia-1 page read (default)
     # - "chandra": single-model Chandra-OCR-2 layout-HTML read (with OCRia-1 fallback on length/loop)
@@ -141,8 +142,8 @@ class Config(BaseModel):
     # (`jury.JURORS`), `jury_margin` = how much more every juror must resemble the other reading, `jury_min` =
     # how many jurors must have a usable reading, `jury_tables` = also on pages with a table (measured: no
     # reliable gain), `jury_standin` = use the jurors' published benchmark readings instead of running them
-    # (offline estimates only). `arbiter` = options of the visual table arbiter (fixes/arbiter.py: `model`,
-    # `min_share`, `min_cells`), asked where the two readings' tables disagree; unset = no arbiter.
+    # (offline estimates only). `arbiter` = options of the table arbiter, a model that picks between the two
+    # readings (fixes/arbiter.py: `model`, `min_share`, `min_cells`), asked where their tables disagree; unset = none.
     select_options: dict[str, Any] = Field(default_factory=dict)
     chandra_model: ModelRef | None = None
     # Drop Page-Header and Page-Footer blocks when the reader tags page furniture (e.g. Chandra layout blocks)
@@ -150,34 +151,33 @@ class Config(BaseModel):
     # Verify Chandra reads against a healthy PDF text layer (low word recall or flattened table -> secondary check)
     verify_pdf: bool = False
     # Chandra readers: a page with a chart (a Chandra chart Figure, or a PP-DocLayoutV3 chart box) is read once more
-    # by Qwen3.5, whose chart tables replace Chandra's (or are added when only PP-DocLayoutV3 saw the chart); with
-    # `per_chart_crops`, a page whose 2..`per_chart_max_boxes` chart boxes cover `per_chart_min_union` of it is
-    # read once per chart, each with its own zoomed crop
+    # by the larger model, whose chart tables replace Chandra's (or are added when only PP-DocLayoutV3 saw the
+    # chart); with `per_chart_crops`, a page whose 2..`per_chart_max_boxes` chart boxes cover `per_chart_min_union`
+    # of it is read once per chart, each with its own zoomed crop
     tier2_charts: bool = False
     # sampling and trigger settings of that read (TIER2_CHART_OPTIONS); empty = the defaults in pipeline.py
     tier2_chart_options: dict[str, Any] = Field(default_factory=dict)
     # Chandra readers: a form page (no math; a Chandra `Form` block, dense checkboxes or AcroForm widgets) that took
-    # no Tier-2 chart read has its draft checked against the page by Qwen3.5; the refined copy replaces it
-    # only when it keeps `min_word_coverage` of the draft's words
+    # no larger-model chart read has its draft checked against the page by the larger model; the refined copy
+    # replaces it only when it keeps `min_word_coverage` of the draft's words
     tier2_forms: bool = False
     # sampling and trigger settings of that read (TIER2_FORM_OPTIONS); empty = the defaults in pipeline.py
     tier2_form_options: dict[str, Any] = Field(default_factory=dict)
     # a tabular page without math whose read hit the token limit, or (healthy text layer) holds under
-    # `min_recall_trigger` of its PDF words, is re-read by Qwen3.5 as `n_strips` overlapping horizontal strips; the
-    # stitched copy is taken only when it recovers PDF words (a scan: only in place of a cut-off read). Chandra
-    # pages already escalated for a chart or form are never re-read
+    # `min_recall_trigger` of its PDF words, is re-read by the larger model as `n_strips` overlapping horizontal
+    # strips; the stitched copy is taken only when it recovers PDF words (a scan: only in place of a cut-off read).
+    # Chandra pages already sent to the larger model for a chart or form are never re-read
     tier2_tables: bool = False
     # model, sampling, strip and gate settings of that read (TIER2_TABLE_OPTIONS); empty = the defaults in pipeline.py
     tier2_table_options: dict[str, Any] = Field(default_factory=dict)
     dpi: int = 300
-    # where layout items come from: carried by the page read (published stand-ins); built here from detector
+    # where layout items come from: carried by the page read (published outputs); built here from detector
     # regions and PDF words with OCRia-1's grounding code ("ground"); or none at all
     layout: Literal["from_page_read", "ground", "none"] = "from_page_read"
     # with layout "ground": OCRia-1's attention (one more cached model call per page) places what the PDF text
     # layer cannot: every word on pages without a text layer ("no_text_layer"), and picture references on any
     # page ("always"). "never" places such things by their neighbours only
     layout_attention: Literal["never", "no_text_layer", "always"] = "never"
-    # refinements of the layout items on pages with a text layer (fixes/layout_refine.py); empty = none
     # a page read that looped or hit the token limit, and holds under this share of the PDF text layer's words,
     # is replaced by the text layer (0 = off)
     fallback_below: float = 0.0
@@ -186,6 +186,7 @@ class Config(BaseModel):
     # a page read that hit the token limit is read once more with these extra request parameters, and the second
     # read is used when it ends normally (empty = no second read). Keys: repetition_penalty, image_scale
     reread_truncated: dict[str, float] = Field(default_factory=dict)
+    # refinements of the layout items on pages with a text layer (fixes/layout_refine.py); empty = none
     layout_options: dict[str, float | bool] = Field(default_factory=dict)
     # corrections of HTML tables from the PDF text layer (fixes/tables.py); empty = none
     table_options: dict[str, float | bool] = Field(default_factory=dict)
@@ -200,7 +201,7 @@ class Config(BaseModel):
     fixes: dict[str, bool] = Field(default_factory=lambda: dict.fromkeys(FIXES, False))
 
     def config_hash(self) -> str:
-        # the Tier-2 fields enter the hash only when set, so configs that predate them keep their hash
+        # the larger-model and selection fields enter the hash only when set, so older configs keep their hash
         tier2 = (
             "tier2_charts", "tier2_chart_options", "tier2_forms", "tier2_form_options",
             "tier2_tables", "tier2_table_options", "select_options",
